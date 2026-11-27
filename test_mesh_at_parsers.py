@@ -41,6 +41,16 @@ def main():
     value = LoraRadioRAK3172.ParseMeshStateResponse(STATE + BASE_STATE + ":7" + TAIL + COUNTERS)
     assert value["allocver"] == 7 and value["adopt"] == 15 and value["last_type"] == 7, value
 
+    # Newest firmware: own device id (12 hex chars) appended last; hex letters must not reach int().
+    value = LoraRadioRAK3172.ParseMeshStateResponse(
+        STATE + BASE_STATE + TAIL + ":10BDA3F9750E")
+    assert "allocver" not in value and value["standby"] == 1, value
+    assert value["devid"] == "10BDA3F9750E", value
+    value = LoraRadioRAK3172.ParseMeshStateResponse(
+        STATE + BASE_STATE + ":7" + TAIL + COUNTERS + ":AABBCCDDEEFF")
+    assert value["allocver"] == 7 and value["last_type"] == 7, value
+    assert value["devid"] == "AABBCCDDEEFF", value
+
     # Topology, old row shapes (with and without neighbours).
     rows = LoraRadioRAK3172.ParseMeshTopologyResponse(TOPO + "3:1:001122334455:1=5,2=9|4:3:665544332211")
     assert rows[0] == {"addr": 3, "parent": 1, "deviceId": "001122334455",

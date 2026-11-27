@@ -26,6 +26,10 @@ class LoraRadioRAK3172:
     # so a real transmission is never cut short.
     StaleBusyTimeoutS: float = 12.0
 
+    # A parameter write also rewrites the mesh config in flash; an STM32WLE page erase can hold
+    # the AT reply well past the 200 ms used for the read-only queries.
+    SetParametersReplyTimeoutMS: int = 1000
+
     # Send Data
     SendLORADataCmd = "ATC+SEND={data}\r"
     # Mesh: destination prefix, 0 = toward root/default, 2..15 = downlink to that node (root only)
@@ -250,9 +254,13 @@ class LoraRadioRAK3172:
                                                                            meshEnabled, meshActiveRoot, meshDeviceID,
                                                                            meshStandbyRoot)
         LoraRadioRAK3172.WiRocLogger.debug(f"LoraRadioRAK3172::setParameters(): {setParameters}")
+        # A reply that arrived after a previous command timed out must not be mistaken for this
+        # command's OK.
+        while self.radioSerial.in_waiting > 0:
+            self.radioSerial.read(1)
         self.radioSerial.write(setParameters.encode('ascii'))
         self.radioSerial.flush()
-        self.WaitForSerialUpToTimeMS(200)
+        self.WaitForSerialUpToTimeMS(LoraRadioRAK3172.SetParametersReplyTimeoutMS)
         expectedLengthAtLeast = 4
         readParameterResp = self.getRadioReply(expectedLengthAtLeast)
         return readParameterResp.startswith(
@@ -312,6 +320,10 @@ class LoraRadioRAK3172:
 
     def getParameters(self) -> LoraParametersRAK3172 | None:
         LoraRadioRAK3172.WiRocLogger.debug("LoraRadioRAK3172::getParameters(): Enter, read parameters")
+        # Clear anything left over from a previous command (e.g. a late OK after a timed-out set):
+        # a stale prefix would otherwise make the feature query parse as legacy firmware.
+        while self.radioSerial.in_waiting > 0:
+            self.radioSerial.read(1)
         features = self.getFeatures()
         if features is None:
             # Firmware without the feature query: classic P2P with wide and narrow channels, but no mesh
@@ -404,13 +416,16 @@ class LoraRadioRAK3172:
         # Reply: ATC+MESHSTATE=<14 or 21 colon separated decimal fields>
         # enabled:isroot:ownaddr:txq:state:alloc:parent:hops:cost:neighbours:epoch:overhead:ackms:standby
         # (:tx_ok:tx_busy:tx_assign:rx_any:rx_assign:adopt:last_type appended by newer firmware)
-        # Newer firmware inserts allocver (root allocation-table change counter) after alloc.
+        # Newer firmware inserts allocver (root allocation-table change counter) after alloc and
+        # appends the node's own device id (12 hex chars) as the very last field.
         prefix = LoraRadioRAK3172.ViewMeshStateCmd_ExpectedResponseStart
         if not respStr.startswith(prefix):
             return None
         fields = respStr[len(prefix):].strip().split(':')
         if len(fields) < 14:
             return None
+        devid = fields.pop() if len(fields[-1]) == 12 and all(
+            c in '0123456789abcdefABCDEF' for c in fields[-1]) else None
         try:
             values = [int(f) for f in fields]
         except ValueError:
@@ -420,7 +435,10 @@ class LoraRadioRAK3172:
                  "tx_ok", "tx_busy", "tx_assign", "rx_any", "rx_assign", "adopt", "last_type"]
         if len(fields) not in (14, 21):
             names.insert(6, "allocver")
-        return dict(zip(names, values))
+        state = dict(zip(names, values))
+        if devid is not None:
+            state["devid"] = devid
+        return state
 
     def GetMeshState(self) -> dict | None:
         if self.meshFirmwareSupported is False:

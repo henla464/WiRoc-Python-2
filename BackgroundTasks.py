@@ -317,6 +317,7 @@ class BackgroundTasks(object):
                          "pathCost": meshState["cost"], "neighbourCount": meshState["neighbours"],
                          "transmitQueue": meshState["txq"], "allocatedAddresses": meshState["alloc"],
                          "allocVersion": meshState.get("allocver"),
+                         "deviceId": meshState.get("devid"),
                          "txOk": meshState.get("tx_ok"), "txBusy": meshState.get("tx_busy"),
                          "epoch": meshState["epoch"], "overheadPercent": meshState["overhead"],
                          "ackTimeoutMs": meshState["ackms"], "standby": meshState["standby"] == 1}
