@@ -1622,10 +1622,11 @@ class DatabaseHelper:
 
     # Channels
     @classmethod
-    def get_channel(cls, channel: str, loraRange: str, loraModem: str) -> ChannelData:
+    def get_channel(cls, channel: str, loraRange: str, loraModem: str, meshEnabled: bool = False) -> ChannelData:
         cls.init()
         sql = ("SELECT * FROM ChannelData WHERE Channel = '" + str(channel) +
-               "' and LoraRange = '" + loraRange + "' and LoraModem = '" + loraModem + "'")
+               "' and LoraRange = '" + loraRange + "' and LoraModem = '" + loraModem +
+               f"' and MeshEnabled = {meshEnabled}")
         rows = cls.db.get_table_objects_by_SQL(ChannelData, sql)
         if len(rows) >= 1:
             return rows[0]
@@ -1650,6 +1651,11 @@ class DatabaseHelper:
     @classmethod
     def add_default_channels(cls):
         cls.init()
+        # Seed-only table (get_channel is the only query), so rebuild it when the columns change
+        column_count = cls.db.get_scalar_by_SQL("SELECT count(*) FROM pragma_table_info('ChannelData')")
+        if column_count != len(ChannelData.columns) + 1:  # + the id primary key
+            cls.db.drop_table(ChannelData())
+            cls.db.ensure_table_created(ChannelData())
         if not cls.get_channels_exists():
             channels = [ChannelData('1', 73, 'UL', 439712500, 12, 5, True, True, 8, 'DRF1268DS'),
                         ChannelData('2', 73, 'UL', 439762500, 12, 5, True, True, 8, 'DRF1268DS'),
@@ -1962,6 +1968,12 @@ class DatabaseHelper:
 
                         ]
 
+            # Mesh runs with CRC on, so those modes read their own copies of the mesh range channels
+            channels += [ChannelData(c.Channel, c.DataRate, c.LoraRange, c.Frequency, c.SpreadingFactor,
+                                     c.RfBw, True, c.LowDatarateOptimize, c.PreambleLength, c.LoraModem, True)
+                         for c in channels
+                         if c.LoraModem == 'RAK3172' and c.LoraRange in ('MF', 'F', 'XF', 'UF')]
+
             for channel in channels:
                 DatabaseHelper.WiRocLogger.debug("DatabaseHelper::add_default_channels() Add channel {channel.Channel}")
                 cls.save_channel(channel)
@@ -1996,7 +2008,7 @@ class DatabaseHelper:
         cls.init()
         column_count = cls.db.get_scalar_by_SQL("SELECT count(*) FROM pragma_table_info('TimeOnAirData')")
         seed_setting = cls.get_setting_by_key("TimeOnAirSeedVersion")
-        seed_version = "15"  # bump when the generated TOA values change
+        seed_version = "16"  # bump when the generated TOA values change
         if column_count != len(TimeOnAirData.columns) or seed_setting is None or seed_setting.Value != seed_version:
             # Generated reference data, so rebuild the table when its shape or values change
             cls.db.drop_table(TimeOnAirData())
@@ -2233,38 +2245,39 @@ class DatabaseHelper:
                         # single subsecond 15, double subsecond 27 (LoraRadioMessageRS.MessageLengths).
                         # DRF1268DS rows and RAK3172 compat-mode rows use L + 1 (the DRF1268DS
                         # module adds a frame byte; compat mode mimics its framing). Mesh rows use
-                        # L + 3 (3-byte header, mesh range channels only).
+                        # L + 3 (3-byte header, mesh range channels only) and have CRC on, matching
+                        # the mesh ChannelData rows.
                         # Bump seed_version when these values or MessageLengths change.
-                        TimeOnAirData(8, 7, 0, False, True, False, 8, False, 'RAK3172', 330, 395, 264, 330, 297, 330, 428, True),
-                        TimeOnAirData(8, 7, 1, False, True, False, 8, False, 'RAK3172', 371, 453, 289, 371, 330, 371, 494, True),
-                        TimeOnAirData(8, 7, 2, False, True, False, 8, False, 'RAK3172', 412, 510, 313, 412, 362, 412, 559, True),
-                        TimeOnAirData(8, 7, 3, False, True, False, 8, False, 'RAK3172', 453, 567, 338, 453, 395, 453, 625, True),
-                        TimeOnAirData(8, 7, 4, False, True, False, 8, False, 'RAK3172', 494, 625, 362, 494, 428, 494, 690, True),
-                        TimeOnAirData(7, 7, 0, False, True, False, 8, False, 'RAK3172', 165, 214, 132, 181, 148, 181, 230, True),
-                        TimeOnAirData(7, 7, 1, False, True, False, 8, False, 'RAK3172', 185, 247, 144, 206, 165, 206, 267, True),
-                        TimeOnAirData(7, 7, 2, False, True, False, 8, False, 'RAK3172', 206, 280, 157, 230, 181, 230, 304, True),
-                        TimeOnAirData(7, 7, 3, False, True, False, 8, False, 'RAK3172', 226, 312, 169, 255, 198, 255, 341, True),
-                        TimeOnAirData(7, 7, 4, False, True, False, 8, False, 'RAK3172', 247, 345, 181, 280, 214, 280, 378, True),
-                        TimeOnAirData(6, 7, 0, False, True, False, 12, False, 'RAK3172', 103, 136, 87, 111, 95, 103, 136, True),
-                        TimeOnAirData(6, 7, 1, False, True, False, 12, False, 'RAK3172', 115, 156, 95, 125, 105, 115, 156, True),
-                        TimeOnAirData(6, 7, 2, False, True, False, 12, False, 'RAK3172', 127, 177, 103, 140, 115, 127, 177, True),
-                        TimeOnAirData(6, 7, 3, False, True, False, 12, False, 'RAK3172', 140, 197, 111, 154, 125, 140, 197, True),
-                        TimeOnAirData(6, 7, 4, False, True, False, 12, False, 'RAK3172', 152, 218, 119, 168, 136, 152, 218, True),
-                        TimeOnAirData(5, 7, 0, False, True, False, 12, False, 'RAK3172', 56, 76, 43, 60, 51, 60, 76, True),
-                        TimeOnAirData(5, 7, 1, False, True, False, 12, False, 'RAK3172', 63, 88, 47, 68, 58, 68, 88, True),
-                        TimeOnAirData(5, 7, 2, False, True, False, 12, False, 'RAK3172', 70, 101, 51, 76, 64, 76, 101, True),
-                        TimeOnAirData(5, 7, 3, False, True, False, 12, False, 'RAK3172', 77, 113, 56, 84, 70, 84, 113, True),
-                        TimeOnAirData(5, 7, 4, False, True, False, 12, False, 'RAK3172', 84, 125, 60, 92, 76, 92, 125, True),
-                        TimeOnAirData(6, 4, 0, False, True, False, 12, False, 'RAK3172', 309, 408, 260, 334, 285, 309, 408, True),
-                        TimeOnAirData(6, 4, 1, False, True, False, 12, False, 'RAK3172', 346, 469, 285, 377, 315, 346, 469, True),
-                        TimeOnAirData(6, 4, 2, False, True, False, 12, False, 'RAK3172', 383, 531, 309, 420, 346, 383, 531, True),
-                        TimeOnAirData(6, 4, 3, False, True, False, 12, False, 'RAK3172', 420, 592, 334, 463, 377, 420, 592, True),
-                        TimeOnAirData(6, 4, 4, False, True, False, 12, False, 'RAK3172', 457, 654, 358, 506, 408, 457, 654, True),
-                        TimeOnAirData(5, 4, 0, False, True, False, 12, False, 'RAK3172', 167, 228, 130, 179, 155, 179, 228, True),
-                        TimeOnAirData(5, 4, 1, False, True, False, 12, False, 'RAK3172', 188, 265, 142, 204, 173, 204, 265, True),
-                        TimeOnAirData(5, 4, 2, False, True, False, 12, False, 'RAK3172', 210, 302, 155, 228, 192, 228, 302, True),
-                        TimeOnAirData(5, 4, 3, False, True, False, 12, False, 'RAK3172', 232, 339, 167, 253, 210, 253, 339, True),
-                        TimeOnAirData(5, 4, 4, False, True, False, 12, False, 'RAK3172', 253, 376, 179, 278, 228, 278, 376, True),
+                        TimeOnAirData(8, 7, 0, False, True, True, 8, False, 'RAK3172', 330, 428, 264, 362, 297, 330, 428, True),
+                        TimeOnAirData(8, 7, 1, False, True, True, 8, False, 'RAK3172', 371, 494, 289, 412, 330, 371, 494, True),
+                        TimeOnAirData(8, 7, 2, False, True, True, 8, False, 'RAK3172', 412, 559, 313, 461, 362, 412, 559, True),
+                        TimeOnAirData(8, 7, 3, False, True, True, 8, False, 'RAK3172', 453, 625, 338, 510, 395, 453, 625, True),
+                        TimeOnAirData(8, 7, 4, False, True, True, 8, False, 'RAK3172', 494, 690, 362, 559, 428, 494, 690, True),
+                        TimeOnAirData(7, 7, 0, False, True, True, 8, False, 'RAK3172', 181, 230, 148, 181, 165, 181, 247, True),
+                        TimeOnAirData(7, 7, 1, False, True, True, 8, False, 'RAK3172', 206, 267, 165, 206, 185, 206, 288, True),
+                        TimeOnAirData(7, 7, 2, False, True, True, 8, False, 'RAK3172', 230, 304, 181, 230, 206, 230, 329, True),
+                        TimeOnAirData(7, 7, 3, False, True, True, 8, False, 'RAK3172', 255, 341, 198, 255, 226, 255, 370, True),
+                        TimeOnAirData(7, 7, 4, False, True, True, 8, False, 'RAK3172', 280, 378, 214, 280, 247, 280, 411, True),
+                        TimeOnAirData(6, 7, 0, False, True, True, 12, False, 'RAK3172', 111, 136, 87, 111, 103, 111, 144, True),
+                        TimeOnAirData(6, 7, 1, False, True, True, 12, False, 'RAK3172', 125, 156, 95, 125, 115, 125, 166, True),
+                        TimeOnAirData(6, 7, 2, False, True, True, 12, False, 'RAK3172', 140, 177, 103, 140, 127, 140, 189, True),
+                        TimeOnAirData(6, 7, 3, False, True, True, 12, False, 'RAK3172', 154, 197, 111, 154, 140, 154, 211, True),
+                        TimeOnAirData(6, 7, 4, False, True, True, 12, False, 'RAK3172', 168, 218, 119, 168, 152, 168, 234, True),
+                        TimeOnAirData(5, 7, 0, False, True, True, 12, False, 'RAK3172', 60, 76, 47, 64, 56, 60, 80, True),
+                        TimeOnAirData(5, 7, 1, False, True, True, 12, False, 'RAK3172', 68, 88, 52, 73, 63, 68, 93, True),
+                        TimeOnAirData(5, 7, 2, False, True, True, 12, False, 'RAK3172', 76, 101, 58, 82, 70, 76, 107, True),
+                        TimeOnAirData(5, 7, 3, False, True, True, 12, False, 'RAK3172', 84, 113, 63, 91, 77, 84, 120, True),
+                        TimeOnAirData(5, 7, 4, False, True, True, 12, False, 'RAK3172', 92, 125, 68, 101, 84, 92, 133, True),
+                        TimeOnAirData(6, 4, 0, False, True, True, 12, False, 'RAK3172', 334, 408, 260, 334, 309, 334, 432, True),
+                        TimeOnAirData(6, 4, 1, False, True, True, 12, False, 'RAK3172', 377, 469, 285, 377, 346, 377, 500, True),
+                        TimeOnAirData(6, 4, 2, False, True, True, 12, False, 'RAK3172', 420, 531, 309, 420, 383, 420, 568, True),
+                        TimeOnAirData(6, 4, 3, False, True, True, 12, False, 'RAK3172', 463, 592, 334, 463, 420, 463, 635, True),
+                        TimeOnAirData(6, 4, 4, False, True, True, 12, False, 'RAK3172', 506, 654, 358, 506, 457, 506, 703, True),
+                        TimeOnAirData(5, 4, 0, False, True, True, 12, False, 'RAK3172', 179, 228, 142, 192, 167, 179, 241, True),
+                        TimeOnAirData(5, 4, 1, False, True, True, 12, False, 'RAK3172', 204, 265, 158, 219, 188, 204, 281, True),
+                        TimeOnAirData(5, 4, 2, False, True, True, 12, False, 'RAK3172', 228, 302, 173, 247, 210, 228, 321, True),
+                        TimeOnAirData(5, 4, 3, False, True, True, 12, False, 'RAK3172', 253, 339, 188, 275, 232, 253, 361, True),
+                        TimeOnAirData(5, 4, 4, False, True, True, 12, False, 'RAK3172', 278, 376, 204, 302, 253, 278, 401, True),
 
                 # BW 10kHz: (fixed lenght... 44.76bps 166.8dB) 81 bps 164.3dB, 146.48 bps 161.8 dB, 260.42 bps 159.3dB, 455.74bps 156.8dB, 781.27bps 154.3dB, 1302.1bps 151.8dB
                         # BW 31kHz:                                    73 bps 164.6dB, 134.27 bps 162.1 dB, 244.14 bps 159.6dB, 439.45bps 157.1dB, 781.25bps 154.6dB, 1367.1bps 152.1dB

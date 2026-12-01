@@ -36,12 +36,12 @@ class ChannelData(object):
     columns = [("Channel", str), ("DataRate", int),  ("LoraRange", str),
                ("Frequency", int), ("SpreadingFactor", int), ("RfBw", int),
                ("CRCOn", bool), ("LowDatarateOptimize", bool), ("PreambleLength", int),
-               ("LoraModem", str)]
+               ("LoraModem", str), ("MeshEnabled", bool)]
 
     def __init__(self, Channel: str | None = None, DataRate: int | None = None, LoraRange: str | None = None,
                  Frequency: int | None = None, SpreadingFactor: int | None = None, RfBw: int | None = None,
                  CRCOn: bool | None = None, LowDatarateOptimize: bool | None = None, PreambleLength: int | None = None,
-                 LoraModem: str | None = None):
+                 LoraModem: str | None = None, MeshEnabled: bool = False):
         self.id: int | None = None
         self.Channel: str | None = Channel
         self.DataRate: int | None = DataRate
@@ -53,6 +53,7 @@ class ChannelData(object):
         self.LowDatarateOptimize: bool | None = LowDatarateOptimize
         self.PreambleLength: int | None = PreambleLength
         self.LoraModem: str | None = LoraModem
+        self.MeshEnabled: bool = MeshEnabled
 
 
 class TimeOnAirData(object):

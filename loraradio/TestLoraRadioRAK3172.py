@@ -22,7 +22,7 @@ class TestLoraRadioRAK3172(unittest.TestCase):
 
     def test_BuildLORAP2PParametersCmd_noMesh(self):
         cmd = LoraRadioRAK3172.BuildLORAP2PParametersCmd(self.getChannelData(), 0x16, 1, True, True, True, 8)
-        self.assertTrue(cmd.startswith("ATC+P2PM=0:869525000:7:7:1:8:22:0:1:1:"))
+        self.assertTrue(cmd.startswith("ATC+P2PM=0:869525000:7:7:1:8:22:1:1:1:"))  # compat keeps LDRO on
         fields = cmd.split("=", 1)[1].rstrip("\r").split(':')
         self.assertEqual(17, len(fields))
         self.assertEqual("1", fields[10])  # drf1268ds compat
@@ -60,6 +60,18 @@ class TestLoraRadioRAK3172(unittest.TestCase):
         fields = cmd.split("=", 1)[1].rstrip("\r").split(':')
         self.assertEqual(17, len(fields))
         self.assertEqual("", fields[16])
+
+    def test_BuildLORAP2PParametersCmd_crcFromChannelData(self):
+        # The driver sends whatever the channel row says; mesh rows carry CRCOn=True
+        channelData = self.getChannelData()
+        channelData.CRCOn = False
+        cmd = LoraRadioRAK3172.BuildLORAP2PParametersCmd(channelData, 0x16, 1, True, True, True, 8)
+        self.assertEqual("0", cmd.split("=", 1)[1].rstrip("\r").split(':')[8])
+        channelData.CRCOn = True
+        channelData.MeshEnabled = True
+        cmd = LoraRadioRAK3172.BuildLORAP2PParametersCmd(channelData, 0x16, 1, True, True, True, 8,
+                                                         True, True, "A1B2C3D4E5F6")
+        self.assertEqual("1", cmd.split("=", 1)[1].rstrip("\r").split(':')[8])
 
     def test_GetEffectiveMeshFlags(self):
         # A promoted standby (module is root) survives an incidental re-init

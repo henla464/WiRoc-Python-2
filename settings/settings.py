@@ -485,10 +485,10 @@ class SettingsClass(object):
         channel = channel or SettingsClass.GetChannel()
         codeRate = SettingsClass.GetCodeRate() if codeRate is None else codeRate
         loraMode = loraMode or SettingsClass.GetLoraMode()
-        channelData = DatabaseHelper.get_channel(channel, loraRange, loraModule)
+        mesh = loraMode in SettingsClass.MESH_LORA_MODES
+        channelData = DatabaseHelper.get_channel(channel, loraRange, loraModule, mesh)
         if channelData is None:
             return False
-        mesh = loraMode in SettingsClass.MESH_LORA_MODES
         drfCompat = (SettingsClass.GetDRF1268DSCompatModeEnabled() if compat is None else compat) and not mesh
         return DatabaseHelper.get_timeonair(
             channelData.SpreadingFactor, channelData.RfBw, codeRate,
@@ -792,7 +792,7 @@ class SettingsClass(object):
         if HardwareAbstraction.Instance is None:
             HardwareAbstraction.Instance = HardwareAbstraction()
         loraModule =HardwareAbstraction.Instance.GetLoraModule()
-        SettingsClass.channelData = DatabaseHelper.get_channel(channel, loraRange, loraModule)
+        SettingsClass.channelData = DatabaseHelper.get_channel(channel, loraRange, loraModule, SettingsClass.IsMeshLoraMode())
         SettingsClass.microSecondsToSendAMessage = SettingsClass.GetLoraMessageTimeSendingTimeMSByMessageType(LoraMessageTypes.MessageTypeSIPunchDoubleReDCoS) * 1000
 
         # the jitter is added on top of the backoff so retries stay spread out
@@ -805,7 +805,7 @@ class SettingsClass(object):
         if HardwareAbstraction.Instance is None:
             HardwareAbstraction.Instance = HardwareAbstraction()
         loraModule = HardwareAbstraction.Instance.GetLoraModule()
-        SettingsClass.channelData = DatabaseHelper.get_channel(channel, loraRange, loraModule)
+        SettingsClass.channelData = DatabaseHelper.get_channel(channel, loraRange, loraModule, SettingsClass.IsMeshLoraMode())
         SettingsClass.microSecondsToSendAMessage  = SettingsClass.GetLoraMessageTimeSendingTimeMSByMessageType(LoraMessageTypes.MessageTypeSIPunchDoubleReDCoS) * 1000
 
         microSecondsDelay = 0
@@ -823,7 +823,7 @@ class SettingsClass(object):
         if HardwareAbstraction.Instance is None:
             HardwareAbstraction.Instance = HardwareAbstraction()
         loraModule: str = HardwareAbstraction.Instance.GetLoraModule()
-        SettingsClass.channelData = DatabaseHelper.get_channel(channel, loraRange, loraModule)
+        SettingsClass.channelData = DatabaseHelper.get_channel(channel, loraRange, loraModule, SettingsClass.IsMeshLoraMode())
         codeRate = SettingsClass.GetCodeRate()
         header = True
         # The RAK driver forces compat off while mesh is enabled (mesh frames carry no netid

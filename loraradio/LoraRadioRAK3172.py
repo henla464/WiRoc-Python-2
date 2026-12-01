@@ -627,7 +627,7 @@ class LoraRadioRAK3172:
                 LoraRadioRAK3172.WiRocLogger.error("LoraRadioRAK3172::Init() Could not get parameters")
                 self.SetErrorCode(ErrorCodeData.ERR_LORA_CONF, "Lora config failed")
                 return False
-            channelData = DatabaseHelper.get_channel(channel, loraRange, 'RAK3172')
+            channelData = DatabaseHelper.get_channel(channel, loraRange, 'RAK3172', meshEnabled)
             if channelData is None:
                 self.isInitialized = False
                 LoraRadioRAK3172.WiRocLogger.error(f"LoraRadioRAK3172::Init() No channel data for {loraRange} {channel}")
