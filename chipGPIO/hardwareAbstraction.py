@@ -343,6 +343,15 @@ class HardwareAbstraction(object):
             return ""
 
     def GetBTAddress(self) -> str:
+        if self.bluetoothAddress == "NoBTAddress":
+            # settings.yaml is populated by the startup script after boot, so a
+            # first read can legitimately miss it; re-read until it appears
+            try:
+                with open("../settings.yaml", "r") as f:
+                    settings = yaml.load(f, Loader=yaml.BaseLoader)
+                self.bluetoothAddress = settings.get('BluetoothAddress', 'NoBTAddress')
+            except Exception:
+                pass
         return self.bluetoothAddress
 
     def DoesInterfaceExist(self, interface:str) -> bool:

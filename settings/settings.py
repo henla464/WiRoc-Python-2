@@ -541,15 +541,20 @@ class SettingsClass(object):
     @staticmethod
     @cached(cacheForEver, key=partial(hashkey, 'GetMeshDeviceID'), lock=rlock)
     def GetMeshDeviceID() -> str:
-        sett = DatabaseHelper.get_setting_by_key('MeshDeviceID')
-        if sett is not None and len(sett.Value) == 12 and all(c in '0123456789ABCDEFabcdef' for c in sett.Value):
-            return sett.Value
         # Prefer the radios own BT address so a replaced SBC keeps a unique node id
         btAddress = SettingsClass.GetBTAddress()
-        if btAddress != "NoBTAddress" and len(btAddress.replace(':', '')) == 12:
-            meshDeviceID = btAddress.replace(':', '').upper()
-        else:
-            meshDeviceID = ''.join(random.choice('0123456789ABCDEF') for _ in range(12))
+        btDeviceID = btAddress.replace(':', '').upper() if btAddress != "NoBTAddress" else ''
+        sett = DatabaseHelper.get_setting_by_key('MeshDeviceID')
+        storedID = sett.Value if sett is not None and len(sett.Value) == 12 and \
+            all(c in '0123456789ABCDEFabcdef' for c in sett.Value) else None
+        if len(btDeviceID) == 12:
+            if storedID != btDeviceID:
+                # heal an id that a BT lookup failure turned into a random fallback
+                SettingsClass.SetSetting("MeshDeviceID", btDeviceID)
+            return btDeviceID
+        if storedID is not None:
+            return storedID
+        meshDeviceID = ''.join(random.choice('0123456789ABCDEF') for _ in range(12))
         SettingsClass.SetSetting("MeshDeviceID", meshDeviceID)
         return meshDeviceID
 
@@ -1106,12 +1111,16 @@ class SettingsClass(object):
     TheBTAddress = "NoBTAddress"
 
     @staticmethod
-    @cached(cacheForEver, key=partial(hashkey, 'GetBTAddress'), lock=rlock)
     def GetBTAddress():
+        # Not cached: settings.yaml is written by the startup script and may not
+        # carry BluetoothAddress yet when this process starts, so a failed lookup
+        # has to stay retryable (the old cacheForEver wrapper froze the first
+        # "NoBTAddress" -- and with it a random mesh device id -- for the whole run).
         if SettingsClass.TheBTAddress == "NoBTAddress":
             if HardwareAbstraction.Instance is None:
                 HardwareAbstraction.Instance = HardwareAbstraction()
-            btAddress = HardwareAbstraction.Instance.GetBTAddress()
+            with rlock:
+                btAddress = HardwareAbstraction.Instance.GetBTAddress()
             SettingsClass.TheBTAddress = btAddress
         return SettingsClass.TheBTAddress
 
