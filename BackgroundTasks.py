@@ -327,8 +327,11 @@ class BackgroundTasks(object):
                     uploadState["meshState"] = meshState
                     uploadState["stateSent"] = time.monotonic()
             nodes = snapshot.get("topology")
-            if snapshot["isRoot"] and nodes:
-                topologyBody = {"BTAddress": btAddress, "snapshotTime": snapshotTime, "isRoot": True,
+            if nodes:
+                # Every mesh node knows its own row and the rows its relays carried;
+                # the server shows each node's view in its own popup and does not
+                # derive mesh links from it.
+                topologyBody = {"BTAddress": btAddress, "snapshotTime": snapshotTime, "isRoot": snapshot["isRoot"],
                                 "nodes": nodes}
                 if nodes != uploadState["topology"] or time.monotonic() - uploadState["topologySent"] >= 300:
                     url = webServerUrl + "/api/v1/Devices/" + btAddress + "/MeshTopology"
