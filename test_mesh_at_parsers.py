@@ -51,6 +51,20 @@ def main():
     assert value["allocver"] == 7 and value["last_type"] == 7, value
     assert value["devid"] == "AABBCCDDEEFF", value
 
+    # Ghost-source diagnostic: own devid + six unk_* fields, sentinel and populated.
+    GHOST = ":0:000000000000:0:0:0:0"
+    value = LoraRadioRAK3172.ParseMeshStateResponse(
+        STATE + BASE_STATE + ":7" + TAIL + COUNTERS + ":AABBCCDDEEFF" + GHOST)
+    assert value["devid"] == "AABBCCDDEEFF" and value["allocver"] == 7, value
+    assert value["unk_type"] == 0 and value["unk_devid"] == "000000000000", value
+    assert value["unk_last_hop"] == 0 and value["unk_rssi"] == 0, value
+    assert value["unk_snr"] == 0 and value["unk_age_ms"] == 0, value
+    value = LoraRadioRAK3172.ParseMeshStateResponse(
+        STATE + BASE_STATE + ":7" + TAIL + COUNTERS + ":AABBCCDDEEFF:8:44BDB3B9AEAE:9:-101:-7:1234567")
+    assert value["unk_type"] == 8 and value["unk_devid"] == "44BDB3B9AEAE", value
+    assert value["unk_last_hop"] == 9 and value["unk_rssi"] == -101, value
+    assert value["unk_snr"] == -7 and value["unk_age_ms"] == 1234567, value
+
     # Topology, old row shapes (with and without neighbours).
     rows = LoraRadioRAK3172.ParseMeshTopologyResponse(TOPO + "3:1:001122334455:1=5,2=9|4:3:665544332211")
     assert rows[0] == {"addr": 3, "parent": 1, "deviceId": "001122334455",

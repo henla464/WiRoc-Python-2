@@ -171,6 +171,7 @@ class BackgroundTasks(object):
                             lastBatteryIsLow = BackgroundTasks.UpdateBatteryIsLowBackground(batteryIsLow, webServerUrl, apiKey,
                                                                                             btAddress, lastBatteryIsLow)
                             BackgroundTasks.SendSetConnectedToInternetBackground(webServerUrl, apiKey, btAddress)
+
                             meshUploadState = BackgroundTasks.SendMeshSnapshotBackground(
                                 webServerUrl, apiKey, btAddress, meshUploadState)
 
@@ -301,6 +302,7 @@ class BackgroundTasks(object):
     @staticmethod
     def SendMeshSnapshotBackground(webServerUrl, apiKey, btAddress, uploadState) -> dict:
         try:
+            BackgroundTasks.WiRocLogger.error("BackgroundTasks::SendMeshSnapshotBackground() entering")
             sett = DatabaseHelper.get_setting_by_key('MeshSnapshot')
             if sett is None or not sett.Value:
                 return uploadState
@@ -320,7 +322,13 @@ class BackgroundTasks(object):
                          "deviceId": meshState.get("devid"),
                          "txOk": meshState.get("tx_ok"), "txBusy": meshState.get("tx_busy"),
                          "epoch": meshState["epoch"], "overheadPercent": meshState["overhead"],
-                         "ackTimeoutMs": meshState["ackms"], "standby": meshState["standby"] == 1}
+                         "ackTimeoutMs": meshState["ackms"], "standby": meshState["standby"] == 1,
+                         "unknownType": meshState.get("unk_type"),
+                         "unknownDeviceId": meshState.get("unk_devid"),
+                         "unknownLastHop": meshState.get("unk_last_hop"),
+                         "unknownRssi": meshState.get("unk_rssi"),
+                         "unknownSnr": meshState.get("unk_snr"),
+                         "unknownAgeMs": meshState.get("unk_age_ms")}
             if meshState != uploadState["meshState"] or time.monotonic() - uploadState["stateSent"] >= 300:
                 url = webServerUrl + "/api/v1/Devices/" + btAddress + "/MeshState"
                 if BackgroundTasks.PostMeshJson(url, stateBody, headers):

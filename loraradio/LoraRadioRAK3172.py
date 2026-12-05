@@ -420,15 +420,32 @@ class LoraRadioRAK3172:
         # enabled:isroot:ownaddr:txq:state:alloc:parent:hops:cost:neighbours:epoch:overhead:ackms:standby
         # (:tx_ok:tx_busy:tx_assign:rx_any:rx_assign:adopt:last_type appended by newer firmware)
         # Newer firmware inserts allocver (root allocation-table change counter) after alloc and
-        # appends the node's own device id (12 hex chars) as the very last field.
+        # appends the node's own device id (12 hex chars). The ghost-source diagnostic appends
+        # :<unk_type>:<unk_devid>:<unk_last_hop>:<unk_rssi>:<unk_snr>:<unk_age_ms> after that.
         prefix = LoraRadioRAK3172.ViewMeshStateCmd_ExpectedResponseStart
         if not respStr.startswith(prefix):
             return None
         fields = respStr[len(prefix):].strip().split(':')
         if len(fields) < 14:
             return None
-        devid = fields.pop() if len(fields[-1]) == 12 and all(
-            c in '0123456789abcdefABCDEF' for c in fields[-1]) else None
+
+        def is_devid(s: str) -> bool:
+            return len(s) == 12 and all(c in '0123456789abcdefABCDEF' for c in s)
+
+        devid = None
+        unk = {}
+        if len(fields) >= 7 and is_devid(fields[-7]) and is_devid(fields[-5]):
+            # own devid + six ghost-source diagnostic fields
+            tail = fields[-7:]
+            fields = fields[:-7]
+            devid = tail[0]
+            try:
+                unk = {"unk_type": int(tail[1]), "unk_devid": tail[2], "unk_last_hop": int(tail[3]),
+                       "unk_rssi": int(tail[4]), "unk_snr": int(tail[5]), "unk_age_ms": int(tail[6])}
+            except ValueError:
+                return None
+        elif is_devid(fields[-1]):
+            devid = fields.pop()
         try:
             values = [int(f) for f in fields]
         except ValueError:
@@ -441,6 +458,7 @@ class LoraRadioRAK3172:
         state = dict(zip(names, values))
         if devid is not None:
             state["devid"] = devid
+        state.update(unk)
         return state
 
     def GetMeshState(self) -> dict | None:
