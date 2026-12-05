@@ -182,6 +182,9 @@ class LoraRadioRAK3172:
                 time.sleep(2 / 1000)
                 if self.radioSerial.in_waiting == 0:
                     break
+        # AT replies are single lines; strip the CRLF here so callers
+        # can compare the status code exactly (OK/BU/NA/NN).
+        data = data.rstrip(b"\r\n")
         LoraRadioRAK3172.WiRocLogger.debug(
             "LoraRadioRAK3172::getRadioReply() response: " + Utils.GetDataInHex(data, logging.DEBUG))
         return data
@@ -782,25 +785,18 @@ class LoraRadioRAK3172:
 
             self.WaitForSerialUpToTimeMS(100)
             sendReply = self.getRadioReply(2)
-            if sendReply.decode("ascii").startswith(LoraRadioRAK3172.SendLORADataCmd_ExpectedResponseStart1):  # ok
+            sendReplyStr = sendReply.decode("ascii")
+            if sendReplyStr.startswith(LoraRadioRAK3172.SendLORADataCmd_ExpectedResponseStart1):  # ok
                 LoraRadioRAK3172.WiRocLogger.debug("LoraRadioRAK3172::SendData() Module returned ok")
-                if self.radioSerial.in_waiting >= 2:
-                    self.radioSerial.read(2)  # remove also 'CR LF'
                 return ReturnStatus.SENT
-            elif sendReply.decode("ascii") == "BU":  # busy
+            elif sendReplyStr == "BU":  # busy
                 LoraRadioRAK3172.WiRocLogger.debug("LoraRadioRAK3172::SendData() Module returned busy")
-                if self.radioSerial.in_waiting >= 2:
-                    self.radioSerial.read(2)  # remove also 'CR LF'
                 return ReturnStatus.BUSY
-            elif sendReply.decode("ascii") == "NA":  # mesh joined but no parent right now (mid-reattach)
+            elif sendReplyStr == "NA":  # attached but no parent right now (mid-reattach), self-heals
                 LoraRadioRAK3172.WiRocLogger.debug("LoraRadioRAK3172::SendData() Module returned mesh not attached")
-                if self.radioSerial.in_waiting >= 2:
-                    self.radioSerial.read(2)  # remove also 'CR LF'
                 return ReturnStatus.NOT_ATTACHED
-            elif sendReply.decode("ascii") == "NN":  # no mesh address at all / never joined
+            elif sendReplyStr == "NN":  # no address right now (joining or unassigned), self-heals
                 LoraRadioRAK3172.WiRocLogger.debug("LoraRadioRAK3172::SendData() Module returned no network joined")
-                if self.radioSerial.in_waiting >= 2:
-                    self.radioSerial.read(2)  # remove also 'CR LF'
                 return ReturnStatus.NOT_JOINED
             else:
                 LoraRadioRAK3172.WiRocLogger.debug(

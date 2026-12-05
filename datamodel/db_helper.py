@@ -475,6 +475,23 @@ class DatabaseHelper:
         cls.db.save_table_object(msa, False)
 
     @classmethod
+    def defer_message_subscription(cls, messageSubscriptionId: int, retryDelay: float) -> None:
+        # Used when the radio refused locally (mesh NA/NN): nothing was sent, so the send try must not
+        # count, only the next attempt move further into the future.
+        cls.init()
+        msa = cls.db.get_table_object(MessageSubscriptionData, messageSubscriptionId)
+        if msa is None:
+            return None
+        if msa.SentDate is not None:
+            # the retry-delay check measures from SentDate, so include the time already elapsed
+            retryDelay += int((datetime.now() - msa.SentDate).total_seconds() * 1000000)
+        else:
+            msa.SendFailedDate = datetime.now()
+        msa.FetchedForSending = None
+        msa.RetryDelay = retryDelay
+        cls.db.save_table_object(msa, False)
+
+    @classmethod
     def increment_find_adapter_tries_and_set_find_adapter_try_date(cls, messageSubscriptionId: int, retryDelay: float) -> None:
         cls.init()
         msa = cls.db.get_table_object(MessageSubscriptionData, messageSubscriptionId)

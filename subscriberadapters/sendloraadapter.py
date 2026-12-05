@@ -105,6 +105,8 @@ class SendLoraAdapter(object):
         self.blockSendingFromThisDate = None
         self.blockSendingForSeconds = None
         self.blockSendingReason: str = ""
+        # mesh NA/NN deferral: the module is attached/joined again by itself, so just retry later
+        self.meshDeferBackoffS = 2.0
         self.sentQueueWithoutRepeaterBit = collections.deque()
         self.sentQueueWithRepeaterBit = collections.deque()
         self.successWithoutRepeaterBitQueue = collections.deque()
@@ -407,6 +409,7 @@ class SendLoraAdapter(object):
             self.BlockSendingUntilMessageSentAndAckReceived(delayS)
             status = self.loraRadio.SendData(data)
             if status == ReturnStatus.SENT:
+                self.meshDeferBackoffS = 2.0
                 repeater = LoraRadioDataHandler.GetRepeater(data)
                 if SendLoraAdapter.WiRocMode == "SENDER" and repeater:
                     self.AddSentWithRepeaterBit()
@@ -425,15 +428,11 @@ class SendLoraAdapter(object):
                 self.BlockSendingDueToBusy(None)
                 if loraSendStatus == ReturnStatus.SENT:
                     loraSendStatus = ReturnStatus.OTHER
-            elif status == ReturnStatus.NOT_ATTACHED:
-                # Transient (mid-reattach), not a hard failure - treat like BUSY, worth a quick retry.
-                self.BlockSendingDueToBusy(None)
+            elif status in (ReturnStatus.NOT_ATTACHED, ReturnStatus.NOT_JOINED):
+                # NA (no parent right now) and NN (joining/unassigned after a root restart) are both
+                # self-healing and nothing hit the air, so defer the message instead of retrying fast.
                 if loraSendStatus == ReturnStatus.SENT:
-                    loraSendStatus = ReturnStatus.NOT_ATTACHED
-            elif status == ReturnStatus.NOT_JOINED:
-                self.BlockSendingDueToBusy(None)
-                if loraSendStatus == ReturnStatus.SENT:
-                    loraSendStatus = ReturnStatus.NOT_JOINED
+                    loraSendStatus = status
 
         if loraSendStatus == ReturnStatus.SENT:
             SendLoraAdapter.WiRocLogger.debug(
@@ -451,10 +450,13 @@ class SendLoraAdapter(object):
         elif loraSendStatus == ReturnStatus.OTHER:
             DatabaseHelper.add_message_stat(self.GetInstanceName(), statMessageType, "NotSent", 0)
             notSentCB()
-        elif loraSendStatus == ReturnStatus.NOT_ATTACHED:
+        elif loraSendStatus in (ReturnStatus.NOT_ATTACHED, ReturnStatus.NOT_JOINED):
+            # Do not count a send try: the module refused locally, so retrying is only a matter of
+            # waiting for the parent hunt/rejoin. Back off so a long outage doesn't flood the log.
             DatabaseHelper.add_message_stat(self.GetInstanceName(), statMessageType, "NotSent", 0)
-            notSentCB()
-        elif loraSendStatus == ReturnStatus.NOT_JOINED:
-            # Not transient like BUSY/NOT_ATTACHED - no mesh address at all, resending won't help. Fail it.
-            DatabaseHelper.add_message_stat(self.GetInstanceName(), statMessageType, "NotSent", 0)
-            failureCB()
+            deferDelayS = self.meshDeferBackoffS
+            self.meshDeferBackoffS = min(self.meshDeferBackoffS * 2, 30.0)
+            SendLoraAdapter.WiRocLogger.info(
+                f"SendLoraAdapter::SendData() Module not attached/joined, deferring message {deferDelayS}s")
+            for batchItemId in settingsDictionary["BatchItemIDs"]:
+                DatabaseHelper.defer_message_subscription(batchItemId, int(deferDelayS * 1000000))

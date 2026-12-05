@@ -5,6 +5,7 @@ from unittest import mock
 
 from datamodel.db_helper import ChannelData
 from loraradio.LoraRadioRAK3172 import LoraRadioRAK3172
+from loraradio.ReturnStatus import ReturnStatus
 
 # Run with env/bin/python3 -m unittest loraradio/TestLoraRadioRAK3172.py
 
@@ -215,6 +216,46 @@ class TestLoraRadioRAK3172(unittest.TestCase):
         hw.busy = False
         self.assertTrue(radio.IsReadyToSend())
         self.assertIsNone(radio.busySince)
+    def test_SendData_replyCodes(self):
+        import threading
+
+        class FakeSerial:
+            def __init__(self, reply):
+                self.reply = reply
+                self.buffer = bytearray()
+
+            @property
+            def in_waiting(self):
+                return len(self.buffer)
+
+            def read(self, n):
+                data = bytes(self.buffer[:n])
+                del self.buffer[:n]
+                return data
+
+            def write(self, data):
+                self.buffer += self.reply
+
+            def flush(self):
+                pass
+
+        class FakeHW:
+            def GetIsTransmittingReceiving(self) -> bool:
+                return False
+
+        # The module always ends a reply with CRLF; the status code must still classify.
+        for reply, expected in ((b"OK\r\n", ReturnStatus.SENT), (b"BU\r\n", ReturnStatus.BUSY),
+                                (b"NA\r\n", ReturnStatus.NOT_ATTACHED), (b"NN\r\n", ReturnStatus.NOT_JOINED)):
+            radio = LoraRadioRAK3172.__new__(LoraRadioRAK3172)
+            radio.serialLock = threading.Lock()
+            radio.radioSerial = FakeSerial(reply)
+            radio.channel = "0"
+            radio.drf1268dsCompatMode = False
+            radio.meshEnabled = True
+            radio.hardwareAbstraction = FakeHW()
+            self.assertEqual(expected, radio.SendData(bytearray([1, 2, 3])), reply)
+            # CRLF must be consumed, otherwise it leaks into the next reply
+            self.assertEqual(0, radio.radioSerial.in_waiting, reply)
 
 
 if __name__ == '__main__':

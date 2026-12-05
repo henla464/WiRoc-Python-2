@@ -146,7 +146,7 @@ class ReceiveLoraAdapter(object):
         # This has happened when sending ack and getting "busy" response. There should not have been any channel activity
         # when it happened so probably some other condition caused the busy response. Maybe we send ack to early, it seemed a
         # delay solve it also. Just resending gets it unstuck.
-        while not dataSentStatus == ReturnStatus.SENT:
+        while dataSentStatus not in (ReturnStatus.SENT, ReturnStatus.NOT_JOINED):
             time.sleep(0.01)
             if self.loraRadio.IsReadyToSend():
                 dataSentStatus = self.loraRadio.SendData(messageData, destAddr)
@@ -154,6 +154,10 @@ class ReceiveLoraAdapter(object):
                 # Wait half of a first retrydelay (GetRetryDelay returns in microseconds)
                 ReceiveLoraAdapter.WiRocLogger.error("ReceiveLoraAdapter::TrySendData() Wasn't able to send ack (busy response)")
                 return False
+        if dataSentStatus == ReturnStatus.NOT_JOINED:
+            # no mesh address right now, an app ack cannot be delivered at all
+            ReceiveLoraAdapter.WiRocLogger.error("ReceiveLoraAdapter::TrySendData() Wasn't able to send ack (no network joined)")
+            return False
         return True
 
     def UpdateMeshPromotedState(self, receivedMessage: bool):

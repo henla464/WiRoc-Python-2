@@ -406,6 +406,8 @@ class Main:
                                             DatabaseHelper.clear_fetched_for_sending(batchItem.id)
                                     return notSentCB
 
+                                # lets the adapter defer these rows when the radio refuses locally (mesh NA/NN)
+                                settDict["BatchItemIDs"] = [batchItem.id for batchItem in msgSubBatch.MessageSubscriptionBatchItems]
                                 t = threading.Thread(target=subAdapter.SendData,
                                                      args=(transformedData["Data"], createSuccessCB(subAdapter, msgSubBatch), createFailureCB(subAdapter, msgSubBatch), createNotSentCB(msgSubBatch), settDict))
                                 t.start()
