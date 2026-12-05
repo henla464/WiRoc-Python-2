@@ -167,6 +167,8 @@ class SettingsClass(object):
             return
         version = int(sett.Value)
         if version > SettingsClass._lastCachedSettingsVersion:
+            SettingsClass.WiRocLogger.info(
+                f"SettingsClass::InvalidateCachesIfSettingsUpdated() version {SettingsClass._lastCachedSettingsVersion} -> {version}, clearing caches")
             SettingsClass._lastCachedSettingsVersion = version
             cache.clear()
             cacheForEver.clear()
@@ -238,6 +240,12 @@ class SettingsClass(object):
         else:
             version = int(sett.Value) + 1
         SettingsClass.SetSetting("SettingUpdatedVersion", str(version))
+        # The process that made the change must see it immediately too; only the main app
+        # calls Tick(), so a web-process getter would otherwise stay stale up to the cache TTL.
+        SettingsClass._lastCachedSettingsVersion = version
+        cache.clear()
+        cacheForEver.clear()
+        cacheUntilChangedByProcess.clear()
 
     @staticmethod
     def IncrementPowerCycle():
