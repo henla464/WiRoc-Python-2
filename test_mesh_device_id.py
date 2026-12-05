@@ -1,9 +1,8 @@
-"""Self-check for mesh device id derivation: a failed BT-address lookup must not
-be frozen for the process lifetime, and a random fallback id must be replaced by
-the BT-derived id once the address is known.
+"""Self-check for mesh device id derivation: the id is only ever the radio's own BT
+address -- a failed lookup must stay retryable and must never invent an id (a synthesized
+id shows up as a ghost mesh node).
 Run: python3 test_mesh_device_id.py
 """
-import re
 from unittest import mock
 
 from chipGPIO.hardwareAbstraction import HardwareAbstraction
@@ -22,12 +21,6 @@ def main():
     savedBT, savedInst = SettingsClass.TheBTAddress, HardwareAbstraction.Instance
     settStore = {}
     try:
-        # a failed lookup must stay retryable
-        SettingsClass.TheBTAddress = "NoBTAddress"
-        HardwareAbstraction.Instance = FakeHW(["NoBTAddress", "6C:A2:AB:EB:A0:1F"])
-        assert SettingsClass.GetBTAddress() == "NoBTAddress"
-        assert SettingsClass.GetBTAddress() == "6C:A2:AB:EB:A0:1F"
-
         def get_setting(key):
             value = settStore.get(key)
             return None if value is None else mock.Mock(Value=value)
@@ -35,25 +28,39 @@ def main():
         def set_setting(key, value):
             settStore[key] = value
 
-        def device_id():
-            SettingsClass.GetMeshDeviceID.cache.clear()
-            return SettingsClass.GetMeshDeviceID()
+        # an empty or malformed address is not an identity, and is never adopted
+        assert HardwareAbstraction.IsValidBTAddress("6C:A2:AB:EB:A0:1F")
+        assert not HardwareAbstraction.IsValidBTAddress("")
+        assert not HardwareAbstraction.IsValidBTAddress(None)
+        assert not HardwareAbstraction.IsValidBTAddress("12:34")
+        SettingsClass.TheBTAddress = "NoBTAddress"
+        HardwareAbstraction.Instance = FakeHW(["", "6C:A2:AB:EB:A0:1F"])
+        assert SettingsClass.GetBTAddress() == "NoBTAddress"
+        assert SettingsClass.GetBTAddress() == "6C:A2:AB:EB:A0:1F"
 
         with mock.patch.object(DatabaseHelper, "get_setting_by_key", side_effect=get_setting), \
                 mock.patch.object(SettingsClass, "SetSetting", side_effect=set_setting):
-            # a stored random fallback is healed from the BT address
-            settStore["MeshDeviceID"] = "0123456789AB"
-            assert device_id() == "6CA2ABEBA01F"
-            assert settStore["MeshDeviceID"] == "6CA2ABEBA01F"
-            # no BT address yet: the stored id is kept
+            # a failed lookup must stay retryable
             SettingsClass.TheBTAddress = "NoBTAddress"
+            HardwareAbstraction.Instance = FakeHW(["NoBTAddress", "6C:A2:AB:EB:A0:1F"])
+            assert SettingsClass.GetBTAddress() == "NoBTAddress"
+
+            # no BT address: no id is invented, even when an old random one is stored
             HardwareAbstraction.Instance = FakeHW(["NoBTAddress"])
-            assert device_id() == "6CA2ABEBA01F"
-            # no BT address and nothing stored: random 12-hex is persisted
-            settStore.pop("MeshDeviceID")
-            random_id = device_id()
-            assert re.fullmatch(r"[0-9A-F]{12}", random_id)
-            assert settStore["MeshDeviceID"] == random_id
+            settStore["MeshDeviceID"] = "0123456789AB"
+            assert SettingsClass.GetMeshDeviceID() is None
+
+            # a malformed address yields no id either
+            SettingsClass.TheBTAddress = "NoBTAddress"
+            HardwareAbstraction.Instance = FakeHW(["12:34"])
+            assert SettingsClass.GetMeshDeviceID() is None
+            assert settStore["MeshDeviceID"] == "0123456789AB"
+
+            # with a real address the id is derived from it and a stale fallback is healed
+            SettingsClass.TheBTAddress = "NoBTAddress"
+            HardwareAbstraction.Instance = FakeHW(["6C:A2:AB:EB:A0:1F"])
+            assert SettingsClass.GetMeshDeviceID() == "6CA2ABEBA01F"
+            assert settStore["MeshDeviceID"] == "6CA2ABEBA01F"
     finally:
         SettingsClass.TheBTAddress, HardwareAbstraction.Instance = savedBT, savedInst
     print("ok")

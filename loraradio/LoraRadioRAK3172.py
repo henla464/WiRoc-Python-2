@@ -129,7 +129,7 @@ class LoraRadioRAK3172:
 
     def GetIsInitialized(self, channel: str, loraRange: str, loraPower: int, codeRate: int, rxGain: bool,
                          drf1268dsCompatMode: bool, sendAck: bool, enabled: bool,
-                         meshEnabled: bool = False, meshActiveRoot: bool = False, meshDeviceID: str = "",
+                         meshEnabled: bool = False, meshActiveRoot: bool = False, meshDeviceID: str | None = "",
                          meshStandbyRoot: bool = False) -> bool:
         LoraRadioRAK3172.WiRocLogger.verbose(f"channel {channel} {self.channel}")
         LoraRadioRAK3172.WiRocLogger.verbose(f"loraRange {loraRange} {self.loraRange}")
@@ -575,7 +575,7 @@ class LoraRadioRAK3172:
 
     def Init(self, channel: str, loraRange: str, loraPower: int, codeRate: int, rxGain: bool,
              drf1268dsCompatMode: bool, sendAck: bool, enabled: bool,
-             meshEnabled: bool = False, meshActiveRoot: bool = False, meshDeviceID: str = "",
+             meshEnabled: bool = False, meshActiveRoot: bool = False, meshDeviceID: str | None = "",
              meshStandbyRoot: bool = False):
         LoraRadioRAK3172.WiRocLogger.info(
             f"LoraRadioRAK3172::Init() Port name: {self.portName} Channel: {channel} "
@@ -583,6 +583,13 @@ class LoraRadioRAK3172:
             f"RxGain {rxGain} drf1268dsCompatMode {drf1268dsCompatMode} "
             f"sendAck {sendAck} Enabled: {enabled} Mesh: {meshEnabled} "
             f"MeshActiveRoot: {meshActiveRoot} MeshStandbyRoot: {meshStandbyRoot} MeshDeviceID: {meshDeviceID}")
+
+        if meshDeviceID is None:
+            # Only configure the module when the radio's own BT address is known. Anything else
+            # would give the module a fabricated node id and show up as a ghost mesh node.
+            LoraRadioRAK3172.WiRocLogger.error(
+                "LoraRadioRAK3172::Init() No real BT address available, not configuring the module")
+            return False
 
         switchedFromRoot = meshStandbyRoot and self.meshActiveRoot and not self.meshStandbyRoot
         self.channel = channel

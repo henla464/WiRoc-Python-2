@@ -539,23 +539,21 @@ class SettingsClass(object):
         return SettingsClass.GetLoraMode() == 'MESHSTANDBYROOT'
 
     @staticmethod
-    @cached(cacheForEver, key=partial(hashkey, 'GetMeshDeviceID'), lock=rlock)
-    def GetMeshDeviceID() -> str:
-        # Prefer the radios own BT address so a replaced SBC keeps a unique node id
+    def GetMeshDeviceID() -> str | None:
+        # The mesh node id is only ever the radio's own BT address. A synthesized id becomes a
+        # ghost node that never matches a device record and lingers in the mesh allocation
+        # tables; a stored fallback id from older code is ignored for the same reason. Without a
+        # real address there is no id, and LoraRadioRAK3172.Init refuses to configure the module.
+        # Not cached: the BT address may only appear after the startup script wrote settings.yaml.
         btAddress = SettingsClass.GetBTAddress()
-        btDeviceID = btAddress.replace(':', '').upper() if btAddress != "NoBTAddress" else ''
+        if btAddress == "NoBTAddress":
+            return None
+        meshDeviceID = btAddress.replace(':', '').upper()
+        if len(meshDeviceID) != 12 or not all(c in '0123456789ABCDEF' for c in meshDeviceID):
+            return None
         sett = DatabaseHelper.get_setting_by_key('MeshDeviceID')
-        storedID = sett.Value if sett is not None and len(sett.Value) == 12 and \
-            all(c in '0123456789ABCDEFabcdef' for c in sett.Value) else None
-        if len(btDeviceID) == 12:
-            if storedID != btDeviceID:
-                # heal an id that a BT lookup failure turned into a random fallback
-                SettingsClass.SetSetting("MeshDeviceID", btDeviceID)
-            return btDeviceID
-        if storedID is not None:
-            return storedID
-        meshDeviceID = ''.join(random.choice('0123456789ABCDEF') for _ in range(12))
-        SettingsClass.SetSetting("MeshDeviceID", meshDeviceID)
+        if sett is None or sett.Value != meshDeviceID:
+            SettingsClass.SetSetting("MeshDeviceID", meshDeviceID)
         return meshDeviceID
 
     @staticmethod
@@ -1121,7 +1119,10 @@ class SettingsClass(object):
                 HardwareAbstraction.Instance = HardwareAbstraction()
             with rlock:
                 btAddress = HardwareAbstraction.Instance.GetBTAddress()
-            SettingsClass.TheBTAddress = btAddress
+            # Only a real adapter address may become the device's identity; anything else
+            # would be used verbatim in server URLs and bodies (a ghost device record).
+            if HardwareAbstraction.IsValidBTAddress(btAddress):
+                SettingsClass.TheBTAddress = btAddress
         return SettingsClass.TheBTAddress
 
     @staticmethod

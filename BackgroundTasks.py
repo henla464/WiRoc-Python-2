@@ -628,6 +628,10 @@ class BackgroundTasks(object):
                                 break
                             else:
                                 btAddress = SettingsClass.GetBTAddress()
+                                if not HardwareAbstraction.IsValidBTAddress(btAddress):
+                                    # No real identity yet: leave the stats queued rather than
+                                    # report them under a ghost BT address.
+                                    break
                                 webServerUrl = SettingsClass.GetWebServerUrl()
                                 apiKey = SettingsClass.GetAPIKey()
 
@@ -666,8 +670,7 @@ class BackgroundTasks(object):
         if SettingsClass.GetSendStatusMessages():
             if self.updateWebServerUpProcess is None:
                 webServerUrl = SettingsClass.GetWebServerUrl()
-                btAddress = SettingsClass.GetBTAddress()
-                self.updateWebServerUpProcess = Process(target=self.UpdateWebServerUpBackground, args=(self.webServerUpQueueCommands, self.webServerUpQueue, webServerUrl, btAddress), daemon=True)
+                self.updateWebServerUpProcess = Process(target=self.UpdateWebServerUpBackground, args=(self.webServerUpQueueCommands, self.webServerUpQueue, webServerUrl), daemon=True)
                 self.updateWebServerUpProcess.start()
 
             self.webServerUpQueueCommands.put("CHECK", False)
@@ -687,7 +690,7 @@ class BackgroundTasks(object):
             return False
 
     @staticmethod
-    def UpdateWebServerUpBackground(webServerUpQueueCommands, webServerUpQueue, webServerUrl, btAddress):
+    def UpdateWebServerUpBackground(webServerUpQueueCommands, webServerUpQueue, webServerUrl):
         while True:
             try:
                 cmd = "CHECK"
@@ -696,7 +699,11 @@ class BackgroundTasks(object):
                 if cmd == "CHECK":
                     webServerUp: bool = BackgroundTasks.TestConnection(webServerUrl)
                     webServerUpQueue.put(webServerUp)
-                    if webServerUp and SettingsClass.GetLongPollCommandsEnabled() and btAddress != "NoBTAddress":
+                    # Read the address each cycle: it may not exist yet when this process
+                    # starts, and a missing address must never poll (ghost device record).
+                    btAddress = SettingsClass.GetBTAddress()
+                    if webServerUp and SettingsClass.GetLongPollCommandsEnabled() and \
+                            HardwareAbstraction.IsValidBTAddress(btAddress):
                         # Keep polling back-to-back while commands keep coming in; fall back to
                         # the normal 15s cadence only once a poll comes back with nothing.
                         while BackgroundTasks.DoPendingCommandsBackground(webServerUrl, SettingsClass.GetAPIKey(), btAddress):

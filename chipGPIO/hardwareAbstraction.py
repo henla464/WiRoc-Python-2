@@ -342,14 +342,26 @@ class HardwareAbstraction(object):
                 f"HardwareAbstraction::GetInterfaceMAC() getting MAC of interface {interface} failed {e}")
             return ""
 
+    @staticmethod
+    def IsValidBTAddress(btAddress) -> bool:
+        # A real adapter address is six colon-separated hex bytes. settings.yaml can hold an
+        # empty or junk value, which must never be used as the device's identity - it would
+        # create a ghost device record on the monitor server.
+        if not isinstance(btAddress, str):
+            return False
+        parts = btAddress.split(':')
+        return len(parts) == 6 and all(len(p) == 2 and all(c in '0123456789abcdefABCDEF' for c in p)
+                                       for p in parts)
+
     def GetBTAddress(self) -> str:
-        if self.bluetoothAddress == "NoBTAddress":
+        if not HardwareAbstraction.IsValidBTAddress(self.bluetoothAddress):
             # settings.yaml is populated by the startup script after boot, so a
             # first read can legitimately miss it; re-read until it appears
             try:
                 with open("../settings.yaml", "r") as f:
                     settings = yaml.load(f, Loader=yaml.BaseLoader)
-                self.bluetoothAddress = settings.get('BluetoothAddress', 'NoBTAddress')
+                btAddress = settings.get('BluetoothAddress', 'NoBTAddress')
+                self.bluetoothAddress = btAddress if HardwareAbstraction.IsValidBTAddress(btAddress) else "NoBTAddress"
             except Exception:
                 pass
         return self.bluetoothAddress
