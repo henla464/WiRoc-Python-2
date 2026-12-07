@@ -416,12 +416,12 @@ class LoraRadioRAK3172:
 
     @staticmethod
     def ParseMeshStateResponse(respStr: str) -> dict | None:
-        # Reply: ATC+MESHSTATE=<14 or 21 colon separated decimal fields>
-        # enabled:isroot:ownaddr:txq:state:alloc:parent:hops:cost:neighbours:epoch:overhead:ackms:standby
-        # (:tx_ok:tx_busy:tx_assign:rx_any:rx_assign:adopt:last_type appended by newer firmware)
-        # Newer firmware inserts allocver (root allocation-table change counter) after alloc and
-        # appends the node's own device id (12 hex chars). The ghost-source diagnostic appends
-        # :<unk_type>:<unk_devid>:<unk_last_hop>:<unk_rssi>:<unk_snr>:<unk_age_ms> after that.
+        # Reply: ATC+MESHSTATE=<colon separated decimal fields>
+        # enabled:isroot:ownaddr:txq:state:alloc[:allocver]:parent:hops:cost:neighbours:epoch:overhead:ackms:standby
+        # :tx_ok:tx_busy:tx_assign:rx_any:rx_assign:adopt[:tx_host:rx_downlink]:last_type
+        # Newer firmware inserts allocver after alloc, appends the node's own device id (12 hex chars)
+        # and an unknown-devid diagnostic tail of 6 or 8 fields:
+        #   <own devid>:unk_type[:unk_src:unk_plen]:unk_devid:unk_last_hop:unk_rssi:unk_snr:unk_age_ms
         prefix = LoraRadioRAK3172.ViewMeshStateCmd_ExpectedResponseStart
         if not respStr.startswith(prefix):
             return None
@@ -434,8 +434,19 @@ class LoraRadioRAK3172:
 
         devid = None
         unk = {}
-        if len(fields) >= 7 and is_devid(fields[-7]) and is_devid(fields[-5]):
-            # own devid + six ghost-source diagnostic fields
+        if len(fields) >= 9 and is_devid(fields[-9]) and is_devid(fields[-5]):
+            # own devid + eight-field unknown-devid tail
+            tail = fields[-9:]
+            fields = fields[:-9]
+            devid = tail[0]
+            try:
+                unk = {"unk_type": int(tail[1]), "unk_src": int(tail[2]), "unk_plen": int(tail[3]),
+                       "unk_devid": tail[4], "unk_last_hop": int(tail[5]),
+                       "unk_rssi": int(tail[6]), "unk_snr": int(tail[7]), "unk_age_ms": int(tail[8])}
+            except ValueError:
+                return None
+        elif len(fields) >= 7 and is_devid(fields[-7]) and is_devid(fields[-5]):
+            # own devid + six-field unknown-devid tail
             tail = fields[-7:]
             fields = fields[:-7]
             devid = tail[0]
@@ -450,11 +461,21 @@ class LoraRadioRAK3172:
             values = [int(f) for f in fields]
         except ValueError:
             return None
-        names = ["enabled", "isroot", "ownaddr", "txq", "state", "alloc", "parent", "hops", "cost",
-                 "neighbours", "epoch", "overhead", "ackms", "standby",
-                 "tx_ok", "tx_busy", "tx_assign", "rx_any", "rx_assign", "adopt", "last_type"]
-        if len(fields) not in (14, 21):
+        base = ["enabled", "isroot", "ownaddr", "txq", "state", "alloc", "parent", "hops", "cost",
+                "neighbours", "epoch", "overhead", "ackms", "standby"]
+        counters7 = ["tx_ok", "tx_busy", "tx_assign", "rx_any", "rx_assign", "adopt", "last_type"]
+        counters9 = ["tx_ok", "tx_busy", "tx_assign", "rx_any", "rx_assign", "adopt",
+                     "tx_host", "rx_downlink", "last_type"]
+        n = len(fields)
+        allocver = n in (15, 22, 24)
+        counterCount = n - 14 - (1 if allocver else 0)
+        names = list(base)
+        if allocver:
             names.insert(6, "allocver")
+        if counterCount == 9:
+            names += counters9
+        elif counterCount == 7:
+            names += counters7
         state = dict(zip(names, values))
         if devid is not None:
             state["devid"] = devid

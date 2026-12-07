@@ -65,6 +65,23 @@ def main():
     assert value["unk_last_hop"] == 9 and value["unk_rssi"] == -101, value
     assert value["unk_snr"] == -7 and value["unk_age_ms"] == 1234567, value
 
+    # Newest firmware: tx_host/rx_downlink counters and the eight-field unk tail (unk_src, unk_plen).
+    COUNTERS9 = ":10:11:12:13:14:15:16:17:7"  # tx_ok..adopt:tx_host:rx_downlink:last_type
+    value = LoraRadioRAK3172.ParseMeshStateResponse(
+        STATE + BASE_STATE + ":7" + TAIL + COUNTERS9 + ":AABBCCDDEEFF:8:3:40:44BDB3B9AEAE:9:-101:-7:1234567")
+    assert value["allocver"] == 7 and value["tx_host"] == 16 and value["rx_downlink"] == 17, value
+    assert value["last_type"] == 7 and value["devid"] == "AABBCCDDEEFF", value
+    assert value["unk_type"] == 8 and value["unk_src"] == 3 and value["unk_plen"] == 40, value
+    assert value["unk_devid"] == "44BDB3B9AEAE" and value["unk_last_hop"] == 9, value
+    assert value["unk_rssi"] == -101 and value["unk_snr"] == -7 and value["unk_age_ms"] == 1234567, value
+
+    # Eight-field sentinel (8 zero segments after the own devid).
+    value = LoraRadioRAK3172.ParseMeshStateResponse(
+        STATE + BASE_STATE + ":7" + TAIL + COUNTERS9 + ":AABBCCDDEEFF:0:0:0:000000000000:0:0:0:0")
+    assert value["tx_host"] == 16 and value["rx_downlink"] == 17, value
+    assert value["unk_type"] == 0 and value["unk_src"] == 0 and value["unk_plen"] == 0, value
+    assert value["unk_devid"] == "000000000000" and value["unk_last_hop"] == 0, value
+
     # Topology, old row shapes (with and without neighbours).
     rows = LoraRadioRAK3172.ParseMeshTopologyResponse(TOPO + "3:1:001122334455:1=5,2=9|4:3:665544332211")
     assert rows[0] == {"addr": 3, "parent": 1, "deviceId": "001122334455",
