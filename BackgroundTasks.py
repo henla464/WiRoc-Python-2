@@ -652,7 +652,12 @@ class BackgroundTasks(object):
                                                      "BTAddress": btAddress,
                                                      "messageType": messageStat.MessageSubTypeName,
                                                      "status": messageStat.Status,
-                                                     "noOfMessages": messageStat.NoOfMessages}
+                                                     "noOfMessages": messageStat.NoOfMessages,
+                                                     "messageId": messageStat.MessageID,
+                                                     "siCardNumber": messageStat.SICardNumber,
+                                                     "stationNumber": messageStat.StationNumber,
+                                                     "punchTime": messageStat.PunchTime,
+                                                     "punchNumber": messageStat.PunchNumber}
 
                                 try:
                                     resp = requests.post(url=URL, json=messageStatToSend, timeout=3,

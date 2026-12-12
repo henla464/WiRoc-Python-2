@@ -450,7 +450,9 @@ class ReceiveSIAdapter(object):
             if not self.oneWay:
                 self.detectMissedPunches(SIMsg)
 
-            DatabaseHelper.add_message_stat(self.GetInstanceName(), "SIMessage", "Received", 1)
+            DatabaseHelper.add_punch_stats(self.GetInstanceName(), "SIMessage", "Received", None,
+                                           [(SIMsg.GetSICardNumber(), SIMsg.GetStationNumber(),
+                                             SIMsg.GetTimeAsTenthOfSeconds())])
             source = "SIStation"
             return {"MessageType": "DATA", "MessageSource": source,
                     "MessageSubTypeName": "SIMessage", "Data": receivedData,

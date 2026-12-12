@@ -118,7 +118,19 @@ class ReceiveSRRAdapter(object):
             self.WiRocLogger.debug(
                 "ReceiveSRRAdapter::GetData() Data: " + Utils.GetDataInHex(punchMessageData, logging.DEBUG))
             try:
-                DatabaseHelper.add_message_stat(self.GetInstanceName(), "SRRMessage", "Received", 1)
+                siMsg = SRRMessage.GetSIMsg(punchMessageData)
+                if siMsg is not None:
+                    srrHeader = SRRMessage()
+                    srrHeader.AddPayload(punchMessageData[0:SRRMessage.GetHeaderSize()])
+                    subTypeName = {SRRMessage.SRRBoardPunch: "SRRBoardPunch",
+                                   SRRMessage.AirPlusPunch: "AirPlusPunch",
+                                   SRRMessage.AirPlusPunchOneOfMultiple: "AirPlusPunchOneOfMultiple"}.get(
+                                       srrHeader.GetMessageType(), "SRRMessage")
+                    DatabaseHelper.add_punch_stats(self.GetInstanceName(), subTypeName, "Received", None,
+                                                   [(siMsg.GetSICardNumber(), siMsg.GetStationNumber(),
+                                                     siMsg.GetTimeAsTenthOfSeconds())])
+                else:
+                    DatabaseHelper.add_message_stat(self.GetInstanceName(), "SRRMessage", "Received", 1)
             except Exception as ex:
                 self.WiRocLogger.error("ReceiveSRRAdapter::GetData() Error saving statistics: " + str(ex))
 

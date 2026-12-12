@@ -1,6 +1,7 @@
 from chipGPIO.hardwareAbstraction import HardwareAbstraction
 from settings.settings import SettingsClass
 from datamodel.db_helper import DatabaseHelper
+from datamodel.datamodel import SIMessage
 from utils.utils import Utils
 import serial
 import logging
@@ -168,15 +169,26 @@ class SendSerialAdapter(object):
             returnSuccess = True
 
             for data in messageData:
+                siMsg = SIMessage()
+                siMsg.AddPayload(data)
+                isPunch = siMsg.GetMessageType() == SIMessage.SIPunch
+                punch = (siMsg.GetSICardNumber(), siMsg.GetStationNumber(),
+                         siMsg.GetTimeAsTenthOfSeconds()) if isPunch else None
                 try:
                     self.rs232Serial.write(data)
                     self.rs232Serial.flush()
-                    DatabaseHelper.add_message_stat(self.GetInstanceName(), None, "Sent", 1)
+                    if punch is not None:
+                        DatabaseHelper.add_punch_stats(self.GetInstanceName(), "SIMessage", "Sent", None, [punch])
+                    else:
+                        DatabaseHelper.add_message_stat(self.GetInstanceName(), None, "Sent", 1)
                     SendSerialAdapter.WiRocLogger.error(
                         "SendSerialAdapter::SendData() Sent to RS232 Serial, data: " + Utils.GetDataInHex(data, logging.DEBUG))
                 except IOError as ioe:
                     returnSuccess = False
-                    DatabaseHelper.add_message_stat(self.GetInstanceName(), None, "NotSent", 0)
+                    if punch is not None:
+                        DatabaseHelper.add_punch_stats(self.GetInstanceName(), "SIMessage", "NotSent", None, [punch])
+                    else:
+                        DatabaseHelper.add_message_stat(self.GetInstanceName(), None, "NotSent", 0)
                     SendSerialAdapter.WiRocLogger.error("SendSerialAdapter::SendData() Could not send to RS232 serial: " + str(ioe))
 
             if returnSuccess:

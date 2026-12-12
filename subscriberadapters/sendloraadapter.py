@@ -4,11 +4,15 @@ import threading
 from chipGPIO.hardwareAbstraction import HardwareAbstraction
 from loraradio.LoraRadioRAK3172 import LoraRadioRAK3172
 from loraradio.LoraRadioDataHandler import LoraRadioDataHandler
-from loraradio.LoraRadioMessageRS import LoraRadioMessageRS
+from loraradio.LoraRadioMessageRS import (LoraRadioMessageRS, LoraRadioMessagePunchReDCoSRS,
+                                          LoraRadioMessagePunchDoubleReDCoSRS, LoraRadioMessagePunchSubSecondRS,
+                                          LoraRadioMessagePunchDoubleSubSecondRS)
+from loraradio.LoraRadioMessageCreator import LoraRadioMessageCreator
 from loraradio.LoraRadioDRF1268DS_RS import LoraRadioDRF1268DS_RS
 from loraradio.ReturnStatus import ReturnStatus
 from settings.settings import SettingsClass
 from datamodel.db_helper import DatabaseHelper
+from datamodel.MessageHelper import MessageHelper
 import logging
 import collections
 from datetime import datetime, timedelta
@@ -384,10 +388,32 @@ class SendLoraAdapter(object):
             SendLoraAdapter.WiRocLogger.debug("Request repeater: " + str(reqRepeater))
             return reqRepeater
 
+    @staticmethod
+    def GetPunchListFromAirOrder(data) -> list[tuple[int, int, int]] | None:
+        headerMessageType = LoraRadioDataHandler.GetHeaderMessageType(data)
+        if headerMessageType == LoraRadioMessageRS.MessageTypeSIPunchReDCoS:
+            deinterleaved = LoraRadioMessagePunchReDCoSRS.DeInterleaveFromAirOrder(data)
+            msg = LoraRadioMessageCreator.GetPunchMessageByFullMessageData(deinterleaved)
+        elif headerMessageType == LoraRadioMessageRS.MessageTypeSIPunchDoubleReDCoS:
+            deinterleaved = LoraRadioMessagePunchDoubleReDCoSRS.DeInterleaveFromAirOrder(data)
+            msg = LoraRadioMessageCreator.GetPunchDoubleMessageByFullMessageData(deinterleaved)
+        elif headerMessageType == LoraRadioMessageRS.MessageTypeSIPunchSubSecond:
+            deinterleaved = LoraRadioMessagePunchSubSecondRS.DeInterleaveFromAirOrder(data)
+            msg = LoraRadioMessageCreator.GetPunchMessageByFullMessageData(deinterleaved)
+        elif headerMessageType == LoraRadioMessageRS.MessageTypeSIPunchDoubleSubSecond:
+            deinterleaved = LoraRadioMessagePunchDoubleSubSecondRS.DeInterleaveFromAirOrder(data)
+            msg = LoraRadioMessageCreator.GetPunchDoubleMessageByFullMessageData(deinterleaved)
+        else:
+            return None
+        return MessageHelper.GetPunchList(msg)
+
     # messageData is a tuple of bytearrays
     def SendData(self, messageData, successCB, failureCB, notSentCB, settingsDictionary):
         statMessageType = ""
         loraSendStatus = ReturnStatus.SENT
+        punchList = None
+        punchMessageType = None
+        punchMessageID = None
         for data in messageData:
             headerMessageType = LoraRadioDataHandler.GetHeaderMessageType(data)
 
@@ -404,6 +430,12 @@ class SendLoraAdapter(object):
                 SettingsClass.SetTimeOfLastPunchMessageSentToLora()
                 statMessageType = "Punch"
                 SettingsClass.SetMessageIDOfLastLoraMessageSent(settingsDictionary["MessageID"])
+                punchMessageType = ("SIMessageDouble" if headerMessageType in (
+                    LoraRadioMessageRS.MessageTypeSIPunchDoubleReDCoS,
+                    LoraRadioMessageRS.MessageTypeSIPunchDoubleSubSecond) else "SIMessage")
+                punchMessageID = settingsDictionary["MessageID"]
+                punchMessageID = punchMessageID.hex() if punchMessageID is not None else None
+                punchList = SendLoraAdapter.GetPunchListFromAirOrder(data)
 
             delayS = settingsDictionary["DelayAfterMessageSent"]
             self.BlockSendingUntilMessageSentAndAckReceived(delayS)
@@ -437,7 +469,11 @@ class SendLoraAdapter(object):
         if loraSendStatus == ReturnStatus.SENT:
             SendLoraAdapter.WiRocLogger.debug(
                 f"SendLoraAdapter::SendData() before add message stat {os.getpid()} {threading.get_ident()}")
-            DatabaseHelper.add_message_stat(self.GetInstanceName(), statMessageType, "Sent", 1)
+            if punchList is not None:
+                DatabaseHelper.add_punch_stats(self.GetInstanceName(), punchMessageType, "Sent",
+                                               punchMessageID, punchList)
+            else:
+                DatabaseHelper.add_message_stat(self.GetInstanceName(), statMessageType, "Sent", 1)
             SendLoraAdapter.WiRocLogger.debug(
                 f"SendLoraAdapter::SendData() after add message stat {os.getpid()} {threading.get_ident()}")
             successCB()

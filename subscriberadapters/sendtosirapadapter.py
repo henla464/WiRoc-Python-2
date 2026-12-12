@@ -9,6 +9,7 @@ import socket
 import logging
 
 from utils.utils import Utils
+import struct
 
 
 class SendToSirapAdapter(object):
@@ -162,7 +163,11 @@ class SendToSirapAdapter(object):
                     failureCB()
                     return False
 
-            DatabaseHelper.add_message_stat(self.GetInstanceName(), "SIMessage", "Sent", 1)
+            punchTuples = []
+            for data in messageData:
+                _, station, card, _, time = struct.unpack("<cHIII", data)
+                punchTuples.append((card, station, time))
+            DatabaseHelper.add_punch_stats(self.GetInstanceName(), "SIMessage", "Sent", None, punchTuples)
             successCB()
             return True
         except:

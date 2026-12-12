@@ -5,6 +5,7 @@ from loraradio.LoraRadioRAK3172 import LoraRadioRAK3172
 from loraradio.ReturnStatus import ReturnStatus
 from settings.settings import SettingsClass
 from datamodel.db_helper import DatabaseHelper
+from datamodel.MessageHelper import MessageHelper
 import time
 import logging
 from loraradio.LoraRadioMessageRS import LoraRadioMessageRS
@@ -290,7 +291,10 @@ class ReceiveLoraAdapter(object):
                 if messageType in (LoraRadioMessageRS.MessageTypeSIPunchReDCoS, LoraRadioMessageRS.MessageTypeSIPunchDoubleReDCoS,
                                    LoraRadioMessageRS.MessageTypeSIPunchSubSecond, LoraRadioMessageRS.MessageTypeSIPunchDoubleSubSecond):
                     try:
-                        DatabaseHelper.add_message_stat(self.GetInstanceName(), "SIMessage", "Received", 1)
+                        messageIDHex = messageID.hex() if messageID is not None else None
+                        DatabaseHelper.add_punch_stats(self.GetInstanceName(), loraMessage.GetMessageSubType(),
+                                                       "Received", messageIDHex,
+                                                       MessageHelper.GetPunchList(loraMessage))
                     except Exception as ex:
                         ReceiveLoraAdapter.WiRocLogger.error("ReceiveLoraAdapter::GetData() Error saving statistics: " + str(ex))
             return {"MessageType": loraMessage.GetMessageCategory(), "MessageSource": "Lora", "MessageSubTypeName": loraMessage.GetMessageSubType(),

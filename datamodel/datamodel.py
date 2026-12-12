@@ -565,7 +565,9 @@ class TestPunchView(object):
 
 class MessageStatsData(object):
     columns = [("AdapterInstanceName", str), ("MessageSubTypeName", str), ("Status", str),
-               ("NoOfMessages", int), ("Uploaded", bool), ("FetchedForUpload", datetime),
+               ("NoOfMessages", int), ("MessageID", str), ("SICardNumber", int),
+               ("StationNumber", int), ("PunchTime", int), ("PunchNumber", int),
+               ("Uploaded", bool), ("FetchedForUpload", datetime),
                ("CreatedDate", datetime)]
 
     def __init__(self):
@@ -574,6 +576,11 @@ class MessageStatsData(object):
         self.MessageSubTypeName = None
         self.Status = None
         self.NoOfMessages = None
+        self.MessageID = None
+        self.SICardNumber = None
+        self.StationNumber = None
+        self.PunchTime = None
+        self.PunchNumber = None
         self.Uploaded = False
         self.FetchedForUpload = None
         self.CreatedDate = None

@@ -75,6 +75,7 @@ class DatabaseHelper:
         db.ensure_table_created(table)
         table = MessageStatsData()
         db.ensure_table_created(table)
+        cls._ensure_message_stats_columns()
         table = ReceivedLoraMessageData()
         db.ensure_table_created(table)
         db.execute_SQL("CREATE INDEX IF NOT EXISTS idx_ReceivedLoraMessageData_subtype_created "
@@ -86,6 +87,18 @@ class DatabaseHelper:
         table = Sequences()
         db.ensure_table_created(table)
 
+    @classmethod
+    def _ensure_message_stats_columns(cls) -> None:
+        # Add any MessageStatsData columns missing from an existing (pre-upgrade) table.
+        # ensure_table_created() is CREATE IF NOT EXISTS, so it never alters an old table.
+        db = cls.db
+        for column_name, column_type in MessageStatsData.columns:
+            exists = db.get_scalar_by_SQL(
+                "SELECT COUNT(*) FROM pragma_table_info('MessageStatsData') WHERE name = ?",
+                (column_name,))
+            if not exists:
+                db.execute_SQL("ALTER TABLE MessageStatsData ADD COLUMN " + column_name +
+                               " " + DataMapping.get_database_type(column_type))
 
     @classmethod
     def drop_all_tables(cls) -> None:
@@ -1593,15 +1606,31 @@ class DatabaseHelper:
 
 # MessageStatsData
     @classmethod
-    def add_message_stat(cls, adapterInstanceName, messageSubTypeName, status, noOfMessages):
+    def add_message_stat(cls, adapterInstanceName, messageSubTypeName, status, noOfMessages,
+                         messageID=None, siCardNumber=None, stationNumber=None,
+                         punchTime=None, punchNumber=None):
         cls.init()
         stat = MessageStatsData()
         stat.AdapterInstanceName = adapterInstanceName
         stat.MessageSubTypeName = messageSubTypeName
         stat.Status = status
         stat.NoOfMessages = noOfMessages
+        stat.MessageID = messageID
+        stat.SICardNumber = siCardNumber
+        stat.StationNumber = stationNumber
+        stat.PunchTime = punchTime
+        stat.PunchNumber = punchNumber
         stat.CreatedDate = datetime.now()
         cls.db.save_table_object(stat, False)
+
+    @classmethod
+    def add_punch_stats(cls, adapterInstanceName, messageSubTypeName, status, messageID, punches):
+        # punches: list of (cardNo, stationNumber, punchTimeTenths) tuples.
+        for punchNumber, (cardNo, station, punchTime) in enumerate(punches, start=1):
+            cls.add_message_stat(adapterInstanceName, messageSubTypeName, status, 1,
+                                 messageID=messageID, siCardNumber=cardNo,
+                                 stationNumber=station, punchTime=punchTime,
+                                 punchNumber=punchNumber)
 
     @classmethod
     def get_message_stat_to_upload(cls):

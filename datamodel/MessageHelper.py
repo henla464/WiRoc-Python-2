@@ -104,6 +104,22 @@ class MessageHelper:
         return mbd
 
     @staticmethod
+    def GetPunchList(loraMessage) -> list[tuple[int, int, int]]:
+        # Return one (cardNo, stationNumber, punchTimeTenths) tuple per punch in a LoRa punch
+        # message. Decoding through SIMessage keeps a single code path for all four punch types.
+        if loraMessage.GetMessageSubType() == "SIMessageDouble":
+            siPayloadDatas = loraMessage.GetSIMessageByteTuple()
+        else:
+            siPayloadDatas = (loraMessage.GetSIMessageByteArray(),)
+        punches = []
+        for siPayloadData in siPayloadDatas:
+            siMsg = SIMessage()
+            siMsg.AddPayload(siPayloadData)
+            punches.append((siMsg.GetSICardNumber(), siMsg.GetStationNumber(),
+                            siMsg.GetTimeAsTenthOfSeconds()))
+        return punches
+
+    @staticmethod
     def GetRepeaterMessageBoxData(messageSource: str, messageTypeName: str, messageSubTypeName: str, instanceName: str,
                                          checksumOK: bool,
                                          powerCycle: int,
