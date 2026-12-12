@@ -166,7 +166,7 @@ class SendToSirapAdapter(object):
             punchTuples = []
             for data in messageData:
                 _, station, card, _, time = struct.unpack("<cHIII", data)
-                punchTuples.append((card, station, time))
+                punchTuples.append((card, station, time * 10))
             DatabaseHelper.add_punch_stats(self.GetInstanceName(), "SIMessage", "Sent", None, punchTuples)
             successCB()
             return True

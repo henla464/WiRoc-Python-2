@@ -173,7 +173,7 @@ class SendSerialAdapter(object):
                 siMsg.AddPayload(data)
                 isPunch = siMsg.GetMessageType() == SIMessage.SIPunch
                 punch = (siMsg.GetSICardNumber(), siMsg.GetStationNumber(),
-                         siMsg.GetTimeAsTenthOfSeconds()) if isPunch else None
+                         siMsg.GetTimeAsHundredthsOfSeconds()) if isPunch else None
                 try:
                     self.rs232Serial.write(data)
                     self.rs232Serial.flush()

@@ -452,7 +452,7 @@ class ReceiveSIAdapter(object):
 
             DatabaseHelper.add_punch_stats(self.GetInstanceName(), "SIMessage", "Received", None,
                                            [(SIMsg.GetSICardNumber(), SIMsg.GetStationNumber(),
-                                             SIMsg.GetTimeAsTenthOfSeconds())])
+                                             SIMsg.GetTimeAsHundredthsOfSeconds())])
             source = "SIStation"
             return {"MessageType": "DATA", "MessageSource": source,
                     "MessageSubTypeName": "SIMessage", "Data": receivedData,

@@ -242,8 +242,8 @@ class SendToRocAdapter(object):
                 DatabaseHelper.add_punch_stats(
                     self.GetInstanceName(), "Punch", "Sent", None,
                     [(p.get("cardNumber", 0), p.get("stationNumber", 0),
-                      ((p.get("hour", 0) * 60 + p.get("minute", 0)) * 60 + p.get("second", 0)) * 10
-                      + p.get("subSecondMs", 0) // 100) for p in punches])
+                      ((p.get("hour", 0) * 60 + p.get("minute", 0)) * 60 + p.get("second", 0)) * 100
+                      + p.get("subSecondMs", 0) // 10) for p in punches])
                 successCB()
                 return True
             else:

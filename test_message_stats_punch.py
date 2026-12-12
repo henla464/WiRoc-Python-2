@@ -60,11 +60,11 @@ class _FakeDoublePunch:
 def test_get_punch_list():
     b = make_si_bytes(12345, 123, 10, 30, 45)
     punches = MessageHelper.GetPunchList(_FakeSinglePunch(b))
-    assert punches == [(12345, 123, 10 * 36000 + 30 * 600 + 45 * 10)], punches
+    assert punches == [(12345, 123, 10 * 360000 + 30 * 6000 + 45 * 100)], punches
 
     b2 = make_si_bytes(54321, 456, 1, 2, 3)
     punches = MessageHelper.GetPunchList(_FakeDoublePunch(b, b2))
-    assert punches == [(12345, 123, 378450), (54321, 456, 1 * 36000 + 2 * 600 + 3 * 10)], punches
+    assert punches == [(12345, 123, 3784500), (54321, 456, 1 * 360000 + 2 * 6000 + 3 * 100)], punches
 
 
 def test_sirap_roundtrip():

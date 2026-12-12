@@ -128,7 +128,7 @@ class ReceiveSRRAdapter(object):
                                        srrHeader.GetMessageType(), "SRRMessage")
                     DatabaseHelper.add_punch_stats(self.GetInstanceName(), subTypeName, "Received", None,
                                                    [(siMsg.GetSICardNumber(), siMsg.GetStationNumber(),
-                                                     siMsg.GetTimeAsTenthOfSeconds())])
+                                                     siMsg.GetTimeAsHundredthsOfSeconds())])
                 else:
                     DatabaseHelper.add_message_stat(self.GetInstanceName(), "SRRMessage", "Received", 1)
             except Exception as ex:

@@ -116,7 +116,7 @@ class MessageHelper:
             siMsg = SIMessage()
             siMsg.AddPayload(siPayloadData)
             punches.append((siMsg.GetSICardNumber(), siMsg.GetStationNumber(),
-                            siMsg.GetTimeAsTenthOfSeconds()))
+                            siMsg.GetTimeAsHundredthsOfSeconds()))
         return punches
 
     @staticmethod

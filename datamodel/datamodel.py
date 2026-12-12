@@ -733,6 +733,12 @@ class SIMessage(object):
             time += 36000 * 12
         return time
 
+    def GetTimeAsHundredthsOfSeconds(self):
+        time = ((self.GetTwelveHourTimer()[0] << 8) + self.GetTwelveHourTimer()[1]) * 100 + self.GetSubSecondAsMilliSeconds() // 10
+        if self.GetTwentyFourHour() == 1:
+            time += 360000 * 12
+        return time
+
     def GetHour(self):
         return int(self.GetTimeAsTenthOfSeconds() // 36000)
 
