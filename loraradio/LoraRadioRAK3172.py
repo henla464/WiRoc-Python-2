@@ -208,8 +208,8 @@ class LoraRadioRAK3172:
             # a config value must never inject extra AT command separators
             meshDeviceID = ""
         # Mesh framing is incompatible with the DRF1268DS netid prefix, so compat mode is forced off
-        # while mesh is enabled. sendack is passed through; the mesh firmware ignores it (its acks
-        # are link-layer and never reach the host).
+        # while mesh is enabled. sendack is passed through; the mesh root honours it like plain P2P
+        # and module-acks received punches, setting status bit 0x80 so the host skips its own ack.
         compatMode = drf1268dsCompatMode and not meshEnabled
         # The DRF1268DS sets LDRO from its own firmware and it cannot be turned off for it, so
         # compat mode has to keep LDRO on to stay receivable by the dongles.
