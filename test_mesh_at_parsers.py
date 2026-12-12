@@ -94,6 +94,10 @@ def main():
     assert rows[0]["ageMs"] == 1200 and rows[0]["neighbours"] == [{"addr": 1, "cost": 5}], rows[0]
     assert rows[1]["ageMs"] == 4294967295 and rows[1]["neighbours"] == [], rows[1]
 
+    # Out-of-range cost is passed through unchanged (only warn-logged), not clamped/dropped.
+    rows = LoraRadioRAK3172.ParseMeshTopologyResponse(TOPO + "3:1:001122334455:1=163")
+    assert rows[0]["neighbours"] == [{"addr": 1, "cost": 163}], rows[0]
+
     print("all mesh AT parser checks passed")
 
 

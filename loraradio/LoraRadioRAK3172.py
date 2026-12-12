@@ -538,7 +538,11 @@ class LoraRadioRAK3172:
                         pair = neighbour.split('=')
                         if len(pair) != 2:
                             return None
-                        neighbours.append({"addr": int(pair[0]), "cost": int(pair[1])})
+                        cost = int(pair[1])
+                        if not (1 <= cost <= 9):
+                            LoraRadioRAK3172.WiRocLogger.warning(
+                                "LoraRadioRAK3172::ParseMeshTopologyResponse() link cost %d out of range (1-9) in row: %s" % (cost, row))
+                        neighbours.append({"addr": int(pair[0]), "cost": cost})
                 rows.append(rowDict)
             except ValueError:
                 return None
