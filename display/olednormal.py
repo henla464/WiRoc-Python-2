@@ -154,10 +154,12 @@ class OledNormal(OledDisplayState):
         hasErrors = len(displayData.errorCodes) > 0
         if hasErrors:
             statusText = "!"
-        elif displayData.ackRequested:
-            statusText = "ACK"
+        elif displayData.wiRocMode in ("SENDER", "REPEATER"):
+            # Mesh modes always ack, and receive modes don't request acks,
+            # so the setting (and this indicator) only matters for plain sender/repeater.
+            statusText = "ACK" if displayData.ackRequested else "X"
         else:
-            statusText = "X"
+            statusText = ""
         if self.statusText != statusText:
             self.statusText = statusText
             self.imageChanged = True
