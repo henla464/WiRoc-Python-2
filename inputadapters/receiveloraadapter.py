@@ -199,6 +199,10 @@ class ReceiveLoraAdapter(object):
             ReceiveLoraAdapter.WiRocLogger.debug("ReceiveLoraAdapter::UpdateMeshSnapshot() mesh state was None")
             return
         SettingsClass.SetMeshHopCount(state["hops"])
+        SettingsClass.SetMeshJoinState(state["state"])
+        SettingsClass.SetMeshNeighbours(state["neighbours"])
+        SettingsClass.SetMeshParentCost(state["cost"])
+        SettingsClass.SetMeshOwnAddr(state["ownaddr"])
         ReceiveLoraAdapter.WiRocLogger.debug("ReceiveLoraAdapter::UpdateMeshSnapshot() polling mesh topology")
         topology = self.loraRadio.GetMeshTopology()
         ReceiveLoraAdapter.WiRocLogger.debug(

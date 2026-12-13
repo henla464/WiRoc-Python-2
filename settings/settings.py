@@ -66,6 +66,10 @@ class SettingsClass(object):
     webServerUp = False
     meshPromoted = False  # set from ATC+MESHSTATE, true once a standby root has been promoted
     meshHopCount = 0  # own hop distance to the root, from ATC+MESHSTATE, 0 = unknown
+    meshJoinState = 0  # 0 = off/unassigned, 1 = joining, 2 = joined (ATC+MESHSTATE state field)
+    meshNeighbours = 0  # number of mesh neighbours, from ATC+MESHSTATE
+    meshParentCost = 0  # link cost to the mesh parent, from ATC+MESHSTATE
+    meshOwnAddr = 0  # own mesh address (4-bit), from ATC+MESHSTATE, 0 = unassigned
     _lastCachedSettingsVersion = 0
 
     #####
@@ -533,6 +537,38 @@ class SettingsClass(object):
     @staticmethod
     def GetMeshHopCount() -> int:
         return SettingsClass.meshHopCount
+
+    @staticmethod
+    def SetMeshJoinState(state: int):
+        SettingsClass.meshJoinState = state
+
+    @staticmethod
+    def GetMeshJoinState() -> int:
+        return SettingsClass.meshJoinState
+
+    @staticmethod
+    def SetMeshNeighbours(count: int):
+        SettingsClass.meshNeighbours = count
+
+    @staticmethod
+    def GetMeshNeighbours() -> int:
+        return SettingsClass.meshNeighbours
+
+    @staticmethod
+    def SetMeshParentCost(cost: int):
+        SettingsClass.meshParentCost = cost
+
+    @staticmethod
+    def GetMeshParentCost() -> int:
+        return SettingsClass.meshParentCost
+
+    @staticmethod
+    def SetMeshOwnAddr(addr: int):
+        SettingsClass.meshOwnAddr = addr
+
+    @staticmethod
+    def GetMeshOwnAddr() -> int:
+        return SettingsClass.meshOwnAddr
 
     @staticmethod
     def GetMeshEnabled() -> bool:

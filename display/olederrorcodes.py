@@ -25,18 +25,18 @@ class OledErrorCodes(OledDisplayState):
             self.OledDraw.rectangle((1, 1, 128, 31), outline=0, fill=0)
             self.wiRocLogger.debug("OledErrorCodes::Draw error message changed")
             if len(self.errorCodeMessage) == 0:
-                self.OledDraw.text((3, 1), "No Error", font=self.OledThinFont2, fill=255)
+                self.OledDraw.text((3, 1), "No Error", font=self.OledThinFont4, fill=255)
             else:
                 if len(self.errorCodeMessage) > 0:
-                    self.OledDraw.text((3, 1), "Error:", font=self.OledThinFont2, fill=255)
-                    self.OledDraw.text((2, 16), self.errorCodeMessage, font=self.OledThinFont2, fill=255)
+                    self.OledDraw.text((3, 1), "Error:", font=self.OledThinFont4, fill=255)
+                    self.OledDraw.text((2, 16), self.errorCodeMessage, font=self.OledThinFont4, fill=255)
                 if len(displayData.errorCodes) > 1:
-                    self.OledDraw.text((30, 1), f"[{len(displayData.errorCodes)}]", font=self.OledThinFont2, fill=255)
+                    self.OledDraw.text((30, 1), f"[{len(displayData.errorCodes)}]", font=self.OledThinFont4, fill=255)
         elif len(displayData.errorCodes) == 0:
             self.errorCodeMessage = None
             self.imageChanged = True
             self.OledDraw.rectangle((1, 1, 128, 31), outline=0, fill=0)
-            self.OledDraw.text((3, 1), "No Error", font=self.OledThinFont2, fill=255)
+            self.OledDraw.text((3, 1), "No Error", font=self.OledThinFont4, fill=255)
 
         if self.imageChanged:
             self.imageChanged = False

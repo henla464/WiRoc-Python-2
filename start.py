@@ -123,6 +123,8 @@ class Main:
         displayData.sendSerialActive = SettingsClass.GetSendSerialAdapterActive()
         displayData.sirapIPAddress = SettingsClass.GetSendToSirapIP()
         displayData.sirapIPPort = SettingsClass.GetSendToSirapIPPort()
+        displayData.rocEnabled = SettingsClass.GetRocEnabled()
+        displayData.srrSendActive = SettingsClass.GetSRREnabled() and SettingsClass.GetSRRMode() == "SEND"
 
         t = threading.Thread(target=self.updateDisplayBackground, args=(displayData,))
         t.daemon = True

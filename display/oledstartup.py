@@ -26,8 +26,8 @@ class OledStartup(OledDisplayState):
             pass
         self.OledImage = Image.new('1', (OledDisplayState.OledWidth, OledDisplayState.OledHeight))
         self.OledDraw = ImageDraw.Draw(self.OledImage)
-        self.OledDraw.text((3, 1), self.pythonVersion, font=self.OledThinFont2, fill=255)
-        self.OledDraw.text((60, 1), 'BLE: ' + self.bleVersion, font=self.OledThinFont2, fill=255)
+        self.OledDraw.text((3, 1), self.pythonVersion, font=self.OledThinFont4, fill=255)
+        self.OledDraw.text((60, 1), 'BLE: ' + self.bleVersion, font=self.OledThinFont4, fill=255)
 
     def Draw(self, displayData: DisplayData):
         if self.wiRocDeviceName != displayData.wiRocDeviceName:
@@ -35,7 +35,7 @@ class OledStartup(OledDisplayState):
             self.imageChanged = True
             self.wiRocLogger.debug("OledStartup::Draw imagechanged")
             self.OledDraw.rectangle((1, 16, 128, 31), outline=0, fill=0)
-            self.OledDraw.text((1, 16), displayData.wiRocDeviceName, font=self.OledThinFont2, fill=255)
+            self.OledDraw.text((1, 16), displayData.wiRocDeviceName, font=self.OledThinFont4, fill=255)
 
         if self.imageChanged:
             self.imageChanged = False

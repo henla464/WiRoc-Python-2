@@ -19,7 +19,7 @@ class OledNormal(OledDisplayState):
         self.wifiNoOfBarsPrevious = -2
         self.channel: str | None = None
         self.wiRocMode = None
-        self.ackRequested = None
+        self.statusText = None
         self.loraRange = None
         self.isCharging = None
         self.OledImage = Image.new('1', (OledDisplayState.OledWidth, OledDisplayState.OledHeight))
@@ -149,14 +149,21 @@ class OledNormal(OledDisplayState):
             self.imageChanged = True
             self.wiRocLogger.debug("OledNormal::DrawOled wiRocMode imagechanged")
             self.OledDraw.rectangle((41, 16, 102, 31), outline=0, fill=0)
-            self.OledDraw.text((41, 16), displayData.wiRocMode, font=self.OledThinFont2, fill=255)
-        if self.ackRequested != displayData.ackRequested:
-            self.ackRequested = displayData.ackRequested
+            modeText = {"MESHROOT": "M-ROOT", "MESHNODE": "M-NODE", "MESHSTANDBYROOT": "M-STBY"}.get(displayData.wiRocMode, displayData.wiRocMode)
+            self.OledDraw.text((41, 16), modeText, font=self.OledThinFont2, fill=255)
+        hasErrors = len(displayData.errorCodes) > 0
+        if hasErrors:
+            statusText = "!"
+        elif displayData.ackRequested:
+            statusText = "ACK"
+        else:
+            statusText = "X"
+        if self.statusText != statusText:
+            self.statusText = statusText
             self.imageChanged = True
-            self.wiRocLogger.debug("OledNormal::DrawOled ackRequested imagechanged")
+            self.wiRocLogger.debug("OledNormal::DrawOled status imagechanged")
             self.OledDraw.rectangle((101, 16, 127, 31), outline=0, fill=0)
-            if not displayData.ackRequested:
-                self.OledDraw.text((101, 16), 'X', font=self.OledThinFont2, fill=255)
+            self.OledDraw.text((101, 16), statusText, font=self.OledThinFont2, fill=255)
 
         self.DrawOledLoraRange(displayData.loraRange)
         self.DrawOledWifi()
@@ -172,4 +179,4 @@ class OledNormal(OledDisplayState):
         # set imageChanged to true because next time this state is entered we
         # should draw the image
         self.imageChanged = True
-        return display.displaystatemachine.DisplayStateMachine.OledOutput
+        return display.displaystatemachine.DisplayStateMachine.OledWiRocIP

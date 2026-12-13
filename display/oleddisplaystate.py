@@ -12,6 +12,7 @@ class OledDisplayState(DisplayState):
     OledThinFont2 = ImageFont.truetype('display/GeosansLight.ttf', 14)
     OledBoldFont = ImageFont.truetype('display/theboldfont.ttf', 44)
     OledThinFont3 = ImageFont.truetype('display/GeosansLight.ttf', 26)
+    OledThinFont4 = ImageFont.truetype('display/GeosansLight.ttf', 15)
 
     def __init__(self):
         self.imageChanged: bool = True

@@ -7,62 +7,55 @@ from battery import Battery
 import logging
 from chipGPIO.hardwareAbstraction import HardwareAbstraction
 from display.displaydata import DisplayData
+from settings.settings import SettingsClass
 
 
 class OledOutput(OledDisplayState):
     def __init__(self):
         super().__init__()
         self.wiRocLogger = logging.getLogger('WiRoc.Display')
-        self.showPort = False
-        self.sirapTCPEnabled = None
-        self.sendSerialActive = None
-        self.sirapIPAddress = ""
-        self.sirapIPPort = ""
+        self.rotationIndex = 0
+        self.lastLine1 = None
+        self.lastLine2 = None
         self.OledImage = Image.new('1', (OledDisplayState.OledWidth, OledDisplayState.OledHeight))
         self.OledDraw = ImageDraw.Draw(self.OledImage)
-        self.OledDraw.text((3, 1), "Out:", font=self.OledThinFont2, fill=255)
-        self.OledDraw.text((3, 16), "To:" , font=self.OledThinFont2, fill=255)
+
+    def GetActiveItems(self, displayData: DisplayData):
+        items = []
+        if SettingsClass.IsSenderRole():
+            items.append("LORA")
+        if displayData.sirapTCPEnabled:
+            items.append("SIRAP")
+            if displayData.sirapIPAddress:
+                items.append(displayData.sirapIPAddress)
+            if displayData.sirapIPPort:
+                items.append(f"Port {displayData.sirapIPPort}")
+        if displayData.rocEnabled:
+            items.append("ROC")
+        if displayData.sendSerialActive:
+            items.append("Serial")
+        if displayData.srrSendActive:
+            items.append("SRR")
+        return items
 
     def Draw(self, displayData: DisplayData):
-        if self.sirapTCPEnabled != displayData.sirapTCPEnabled:
+        activeCount = sum((SettingsClass.IsSenderRole(), bool(displayData.sirapTCPEnabled), bool(displayData.rocEnabled),
+                            bool(displayData.sendSerialActive), bool(displayData.srrSendActive)))
+        line1 = f"Out: {activeCount}"
+        if line1 != self.lastLine1:
+            self.lastLine1 = line1
             self.imageChanged = True
-            self.wiRocLogger.debug("OledStartup::Draw sirapTCPEnabled changed")
-            self.OledDraw.rectangle((28, 1, 63, 15), outline=0, fill=0)
-            if displayData.sirapTCPEnabled:
-                self.OledDraw.text((28, 1), "SIRAP", font=self.OledThinFont2, fill=255)
-            else:
-                self.OledDraw.rectangle((22, 16, 128, 31), outline=0, fill=0)
-        if displayData.sirapTCPEnabled:
-            if not self.showPort:
-                self.sirapIPAddress = displayData.sirapIPAddress
-                self.imageChanged = True
-                self.wiRocLogger.debug("OledStartup::Draw sirapIPAddress changed")
-                self.OledDraw.rectangle((20, 16, 100, 31), outline=0, fill=0)
-                if displayData.sirapIPAddress != None:
-                    self.OledDraw.text((20, 16), displayData.sirapIPAddress, font=self.OledThinFont2, fill=255)
-            else:
-                self.sirapIPPort = displayData.sirapIPPort
-                self.imageChanged = True
-                self.wiRocLogger.debug("OledStartup::Draw sirapIPPort changed")
-                self.OledDraw.rectangle((22, 16, 128, 31), outline=0, fill=0)
-                self.OledDraw.text((22, 16), "Port: " + str(self.sirapIPPort), font=self.OledThinFont2, fill=255)
-            self.showPort = not self.showPort
+            self.OledDraw.rectangle((0, 1, 128, 15), outline=0, fill=0)
+            self.OledDraw.text((3, 1), line1, font=self.OledThinFont4, fill=255)
 
-        if self.sendSerialActive != displayData.sendSerialActive:
+        items = self.GetActiveItems(displayData)
+        line2 = items[self.rotationIndex % len(items)] if items else "none"
+        self.rotationIndex += 1
+        if line2 != self.lastLine2:
+            self.lastLine2 = line2
             self.imageChanged = True
-            self.wiRocLogger.debug("OledStartup::Draw sendSerialActive changed")
-            self.OledDraw.rectangle((64, 1, 128, 15), outline=0, fill=0)
-            if displayData.sendSerialActive:
-                self.OledDraw.text((64, 1), "USB", font=self.OledThinFont2, fill=255)
-        if ((self.sirapTCPEnabled != displayData.sirapTCPEnabled or self.sendSerialActive != displayData.sendSerialActive)
-                and not displayData.sirapTCPEnabled and not displayData.sendSerialActive):
-            self.imageChanged = True
-            self.wiRocLogger.debug("OledStartup::Draw not serial and not sirap")
-            self.OledDraw.rectangle((28, 1, 128, 15), outline=0, fill=0)
-            self.OledDraw.text((28, 1), "RADIO", font=self.OledThinFont2, fill=255)
-
-        self.sendSerialActive = displayData.sendSerialActive
-        self.sirapTCPEnabled = displayData.sirapTCPEnabled
+            self.OledDraw.rectangle((0, 16, 128, 31), outline=0, fill=0)
+            self.OledDraw.text((3, 16), line2, font=self.OledThinFont4, fill=255)
 
         if self.imageChanged:
             self.imageChanged = False
@@ -73,4 +66,4 @@ class OledOutput(OledDisplayState):
         # set imageChanged to true because next time this state is entered we
         # should draw the image
         self.imageChanged = True
-        return display.displaystatemachine.DisplayStateMachine.OledWiRocIP
+        return display.displaystatemachine.DisplayStateMachine.OledErrorCode

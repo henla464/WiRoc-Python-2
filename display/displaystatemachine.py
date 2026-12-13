@@ -9,7 +9,6 @@ import socket
 import sys
 import logging
 from display.displaydata import DisplayData
-from settings.settings import SettingsClass
 
 sys.path.append('..')
 
@@ -17,6 +16,7 @@ sys.path.append('..')
 class DisplayStateMachine(object):
     OledStartup = None
     OledNormal = None
+    OledMesh = None
     OledOutput = None
     OledWiRocIP = None
     OledShutdown = None
@@ -37,6 +37,7 @@ class DisplayStateMachine(object):
             from display.oleddisplaystate import OledDisplayState
             import display.oledstartup
             import display.olednormal
+            import display.oledmesh
             import display.oledoutput
             import display.oledwirocip
             import display.oledshutdown
@@ -58,6 +59,7 @@ class DisplayStateMachine(object):
             # Available states
             DisplayStateMachine.OledStartup = display.oledstartup.OledStartup()
             DisplayStateMachine.OledNormal = display.olednormal.OledNormal()
+            DisplayStateMachine.OledMesh = display.oledmesh.OledMesh()
             DisplayStateMachine.OledOutput = display.oledoutput.OledOutput()
             DisplayStateMachine.OledWiRocIP = display.oledwirocip.OledWiRocIP()
             DisplayStateMachine.OledErrorCode = display.olederrorcodes.OledErrorCodes()
@@ -79,29 +81,19 @@ class DisplayStateMachine(object):
         return self.TypeOfDisplay
 
     def Draw(self, displayData: DisplayData):
-        if self.currentState != DisplayStateMachine.OledErrorCode and SettingsClass.GetNewErrorCode():
-            DisplayStateMachine.OledStartup.SetImagedChanged()
-            DisplayStateMachine.OledNormal.SetImagedChanged()
-            DisplayStateMachine.OledOutput.SetImagedChanged()
-            DisplayStateMachine.OledWiRocIP.SetImagedChanged()
-            DisplayStateMachine.OledErrorCode.SetImagedChanged()
-            DisplayStateMachine.OledShutdown.SetImagedChanged()
-            self.currentState = DisplayStateMachine.OledErrorCode
+        if self.currentState is None:
+            self.currentState = DisplayStateMachine.OledStartup
         else:
-            # channel, ackRequested, wiRocMode, loraRange, deviceName, sirapTCPEnabled, sendSerialActive, sirapIPAddress, sirapIPPort, wiRocIPAddress, errorCodes
-            if self.currentState is None:
-                self.currentState = DisplayStateMachine.OledStartup
-            else:
-                if self.startUp:
-                    self.currentState = self.currentState.Next()
-                    self.startUp = False
-                    HardwareAbstraction.Instance.ClearShortKeyPress()
-                elif HardwareAbstraction.Instance.GetIsShortKeyPress():
-                    self.startUp = False
-                    HardwareAbstraction.Instance.ClearShortKeyPress()
-                    self.currentState = self.currentState.Next()
-                elif HardwareAbstraction.Instance.GetIsLongKeyPress():
-                    self.currentState = DisplayStateMachine.OledShutdown
+            if self.startUp:
+                self.currentState = self.currentState.Next()
+                self.startUp = False
+                HardwareAbstraction.Instance.ClearShortKeyPress()
+            elif HardwareAbstraction.Instance.GetIsShortKeyPress():
+                self.startUp = False
+                HardwareAbstraction.Instance.ClearShortKeyPress()
+                self.currentState = self.currentState.Next()
+            elif HardwareAbstraction.Instance.GetIsLongKeyPress():
+                self.currentState = DisplayStateMachine.OledShutdown
 
         if self.currentState is not None:
             self.currentState.Draw(displayData)

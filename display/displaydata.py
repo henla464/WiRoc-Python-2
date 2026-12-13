@@ -13,5 +13,7 @@ class DisplayData(object):
     sendSerialActive: bool = None
     sirapIPAddress: str = None
     sirapIPPort: int = None
+    rocEnabled: bool = None
+    srrSendActive: bool = None
     wiRocIPAddresses: list[str] = None
     errorCodes: list[ErrorCodeData] = None

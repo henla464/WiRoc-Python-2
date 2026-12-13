@@ -15,17 +15,17 @@ class OledShutdown(OledDisplayState):
         self.wiRocLogger = logging.getLogger('WiRoc.Display')
         self.OledImage = Image.new('1', (OledDisplayState.OledWidth, OledDisplayState.OledHeight))
         self.OledDraw = ImageDraw.Draw(self.OledImage)
-        self.OledDraw.text((7, 12), "Shutting Down...", font=self.OledThinFont2, fill=255)
+        self.OledDraw.text((7, 12), "Shutting Down...", font=self.OledThinFont4, fill=255)
 
     def Draw(self, displayData: DisplayData):
         wakeUpShouldBeSet = HardwareAbstraction.Instance.GetWakeUpToBeEnabledAtShutdown()
         if wakeUpShouldBeSet:
             self.OledDraw.rectangle((1, 11, 128, 31), outline=0, fill=0)
-            self.OledDraw.text((7, 1), "Shutting Down...", font=self.OledThinFont2, fill=255)
-            self.OledDraw.text((3, 16), "Activating Wake Up!", font=self.OledThinFont2, fill=255)
+            self.OledDraw.text((7, 1), "Shutting Down...", font=self.OledThinFont4, fill=255)
+            self.OledDraw.text((3, 16), "Activating Wake Up!", font=self.OledThinFont4, fill=255)
         else:
             self.OledDraw.rectangle((1, 11, 128, 31), outline=0, fill=0)
-            self.OledDraw.text((7, 12), "Shutting Down...", font=self.OledThinFont2, fill=255)
+            self.OledDraw.text((7, 12), "Shutting Down...", font=self.OledThinFont4, fill=255)
 
         if self.imageChanged:
             self.imageChanged = False
