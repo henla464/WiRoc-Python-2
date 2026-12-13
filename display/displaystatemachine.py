@@ -19,6 +19,7 @@ class DisplayStateMachine(object):
     OledMesh = None
     OledOutput = None
     OledWiRocIP = None
+    OledSRR = None
     OledShutdown = None
     OledErrorCode = None
 
@@ -40,6 +41,7 @@ class DisplayStateMachine(object):
             import display.oledmesh
             import display.oledoutput
             import display.oledwirocip
+            import display.oledsrr
             import display.oledshutdown
             import display.olederrorcodes
             OledDisplayState = display.oleddisplaystate.OledDisplayState
@@ -62,6 +64,7 @@ class DisplayStateMachine(object):
             DisplayStateMachine.OledMesh = display.oledmesh.OledMesh()
             DisplayStateMachine.OledOutput = display.oledoutput.OledOutput()
             DisplayStateMachine.OledWiRocIP = display.oledwirocip.OledWiRocIP()
+            DisplayStateMachine.OledSRR = display.oledsrr.OledSRR()
             DisplayStateMachine.OledErrorCode = display.olederrorcodes.OledErrorCodes()
             DisplayStateMachine.OledShutdown = display.oledshutdown.OledShutdown()
 

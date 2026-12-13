@@ -66,4 +66,6 @@ class OledOutput(OledDisplayState):
         # set imageChanged to true because next time this state is entered we
         # should draw the image
         self.imageChanged = True
+        if SettingsClass.GetSRREnabled() and SettingsClass.GetSRRMode() == "RECEIVE":
+            return display.displaystatemachine.DisplayStateMachine.OledSRR
         return display.displaystatemachine.DisplayStateMachine.OledErrorCode
