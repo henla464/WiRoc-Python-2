@@ -813,14 +813,20 @@ class SettingsClass(object):
         doublePunchUS = SettingsClass.GetLoraMessageTimeSendingTimeMSByMessageType(LoraMessageTypes.MessageTypeSIPunchDoubleReDCoS) * 1000
         roundTripUS = 350000  # IRQ poll + ATC+REC and AUX waits on both sides
         if SettingsClass.IsMeshLoraMode():
-            # Firmware waits max(500 ms, 2x airtime + 200 ms) per hop for the link ack, the frame
-            # goes to the root and the ack back the same way. Own distance comes from ATC+MESHSTATE.
+            # Mirrors the firmware's mesh_link_ack_timeout_for() (mesh.cpp): per-hop link ack
+            # wait is max(MESH_LINK_ACK_MIN_MS, 2x airtime + MESH_LINK_ACK_MARGIN_MS), currently
+            # 400ms / 100ms. The frame goes to the root and the ack back the same way. Own
+            # distance comes from ATC+MESHSTATE.
             hops = SettingsClass.GetMeshHopCount()
             if hops < 1:
                 # not joined yet or a root, assume the longest path
                 hops = MESH_RETRY_MAX_HOPS
-            hopAckUS = max(500000, 2 * doublePunchUS + 200000)
-            return 2 * hops * (doublePunchUS + MESH_HOP_FORWARD_MS * 1000) + roundTripUS + hopAckUS
+            hopAckUS = max(400000, 2 * doublePunchUS + 100000)
+            # Firmware allows at most one retransmit per hop (MESH_LINK_RETRIES=1); budget for
+            # that happening on some hops along the path: one retry at 2 hops, two at 4, scaling
+            # with the path length rather than assuming every hop succeeds first try.
+            numLinkRetries = hops // 2
+            return 2 * hops * (doublePunchUS + MESH_HOP_FORWARD_MS * 1000) + roundTripUS + hopAckUS * (1 + numLinkRetries)
         ackUS = SettingsClass.GetLoraMessageTimeSendingTimeMSByMessageType(LoraMessageTypes.MessageTypeLoraAck) * 1000
         return doublePunchUS + ackUS + roundTripUS
 
