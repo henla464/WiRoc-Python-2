@@ -71,6 +71,7 @@ class ReceiveLoraAdapter(object):
         self.lastMeshStatePollTime = 0.0
         self.lastMeshSnapshotTime = 0.0
         self.lastStoredTopology = None
+        self.lastMeshTriggerCheckTime = 0.0
 
     def GetInstanceNumber(self) -> int:
         return self.instanceNumber
@@ -218,6 +219,34 @@ class ReceiveLoraAdapter(object):
         ReceiveLoraAdapter.WiRocLogger.debug(
             "ReceiveLoraAdapter::UpdateMeshSnapshot() stored snapshot, isRoot: " + str(state["isroot"] == 1))
 
+    # Settings written by the API process (no serial access there) to ask this process (which
+    # owns the serial port) to fire a one-shot mesh trigger command. 0 = none, 1 = local only,
+    # 2 = meshwide. Cleared here right after being picked up, win or lose - these are
+    # fire-and-forget on the firmware side too, so there is nothing to retry toward.
+    MeshTriggerSettingKeys = {
+        'MeshBeaconRequested': 'SendMeshBeacon',
+        'MeshClaimRequested': 'SendMeshClaim',
+        'MeshTopoSendRequested': 'SendMeshTopoSend',
+    }
+
+    def CheckMeshTriggerRequests(self):
+        if not SettingsClass.IsLoraMeshSupported():
+            return
+        now = time.monotonic()
+        if now - self.lastMeshTriggerCheckTime < 0.5:
+            return
+        self.lastMeshTriggerCheckTime = now
+        for settingKey, methodName in ReceiveLoraAdapter.MeshTriggerSettingKeys.items():
+            sett = DatabaseHelper.get_setting_by_key(settingKey)
+            if sett is None or sett.Value not in ('1', '2'):
+                continue
+            meshWide = sett.Value == '2'
+            sett.Value = '0'
+            DatabaseHelper.save_setting(sett)
+            accepted = getattr(self.loraRadio, methodName)(meshWide=meshWide)
+            ReceiveLoraAdapter.WiRocLogger.info(
+                f"ReceiveLoraAdapter::CheckMeshTriggerRequests() {settingKey} meshWide={meshWide} accepted={accepted}")
+
     # messageData is a bytearray
     def GetData(self):
         loraMessage = None
@@ -229,6 +258,7 @@ class ReceiveLoraAdapter(object):
             time.sleep(0.5)
         self.UpdateMeshPromotedState(loraMessage is not None)
         self.UpdateMeshSnapshot(loraMessage is not None)
+        self.CheckMeshTriggerRequests()
 
         if loraMessage is not None:
             receivedData = loraMessage.GetByteArray()

@@ -1264,6 +1264,46 @@ def getMeshTopology():
     return jsonpickle.encode(MicroMock(Value=snapshot.get("topology") if snapshot else None))
 
 
+def triggerMeshCommand(settingKey, meshwide):
+    # This process has no serial access; queue the request for the input process (ReceiveLoraAdapter,
+    # which owns the port) to pick up and fire. Fire-and-forget on the firmware side too - OK here
+    # just means "queued", not "sent", "delivered" or "accepted by the radio".
+    SettingsClass.SetSetting(settingKey, '2' if meshwide else '1')
+    jsonpickle.set_preferred_backend('json')
+    jsonpickle.set_encoder_options('json', ensure_ascii=False)
+    return jsonpickle.encode(MicroMock(Value='OK'))
+
+
+@app.route('/api/lora/mesh/beacon/', methods=['GET'])
+def triggerMeshBeacon():
+    return triggerMeshCommand('MeshBeaconRequested', meshwide=False)
+
+
+@app.route('/api/lora/mesh/beacon/meshwide/', methods=['GET'])
+def triggerMeshBeaconMeshwide():
+    return triggerMeshCommand('MeshBeaconRequested', meshwide=True)
+
+
+@app.route('/api/lora/mesh/claim/', methods=['GET'])
+def triggerMeshClaim():
+    return triggerMeshCommand('MeshClaimRequested', meshwide=False)
+
+
+@app.route('/api/lora/mesh/claim/meshwide/', methods=['GET'])
+def triggerMeshClaimMeshwide():
+    return triggerMeshCommand('MeshClaimRequested', meshwide=True)
+
+
+@app.route('/api/lora/mesh/toposend/', methods=['GET'])
+def triggerMeshTopoSend():
+    return triggerMeshCommand('MeshTopoSendRequested', meshwide=False)
+
+
+@app.route('/api/lora/mesh/toposend/meshwide/', methods=['GET'])
+def triggerMeshTopoSendMeshwide():
+    return triggerMeshCommand('MeshTopoSendRequested', meshwide=True)
+
+
 @app.route('/api/onewayreceive/', methods=['GET'])
 @app.route('/api/sportident/usb/onewayreceive/', methods=['GET'])
 def getOneWayReceive():

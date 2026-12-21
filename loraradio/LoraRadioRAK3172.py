@@ -45,6 +45,18 @@ class LoraRadioRAK3172:
     ViewMeshTopologyCmd = "ATC+MESHTOPO=?\r"
     ViewMeshTopologyCmd_ExpectedResponseStart = "ATC+MESHTOPO="
 
+    # Mesh triggers: write-only, no "=?" read form, no data payload, no URC. Reply is plain
+    # AT_OK ("accepted and scheduled", not "sent/delivered") or AT_PARAM_ERROR (covers both bad
+    # params and "not applicable right now", firmware doesn't distinguish). =meshwide floods the
+    # trigger to every other attached node on top of this node's own local action.
+    MeshBeaconCmd = "ATC+MESHBEACON\r"
+    MeshBeaconMeshwideCmd = "ATC+MESHBEACON=meshwide\r"
+    MeshClaimCmd = "ATC+MESHCLAIM\r"
+    MeshClaimMeshwideCmd = "ATC+MESHCLAIM=meshwide\r"
+    MeshTopoSendCmd = "ATC+MESHTOPOSEND\r"
+    MeshTopoSendMeshwideCmd = "ATC+MESHTOPOSEND=meshwide\r"
+    MeshTriggerCmd_ExpectedResponseStart = "AT_OK"
+
     # Receive Data
     ReceiveLORADataCmd = "ATC+REC=?\r"
     ReceiveLORADataCmd_ExpectedResponseStart1 = "OK"
@@ -572,6 +584,41 @@ class LoraRadioRAK3172:
             return LoraRadioRAK3172.ParseMeshTopologyResponse(respStr)
         finally:
             self.serialLock.release()
+
+    def _SendMeshTriggerCommand(self, cmd: str) -> bool:
+        # Fire-and-forget: AT_OK only means the firmware accepted and scheduled the action (it
+        # fires on its next ~200ms housekeeping tick), not that it was sent/delivered, and a
+        # =meshwide flood has no completion signal at all. There is nothing to parse or wait on
+        # beyond this immediate accept/reject reply.
+        if self.meshFirmwareSupported is False:
+            return False
+        self.serialLock.acquire()
+        try:
+            if not self.radioSerial.is_open:
+                return False
+            while self.radioSerial.in_waiting > 0:
+                self.radioSerial.read(1)
+            self.radioSerial.write(cmd.encode('ascii'))
+            self.radioSerial.flush()
+            self.WaitForSerialUpToTimeMS(200)
+            respStr = self.getRadioReply(len(LoraRadioRAK3172.MeshTriggerCmd_ExpectedResponseStart)).decode(
+                'ascii', errors='replace')
+            LoraRadioRAK3172.WiRocLogger.debug(f"LoraRadioRAK3172::_SendMeshTriggerCommand({cmd!r}) got: {respStr}")
+            return respStr.startswith(LoraRadioRAK3172.MeshTriggerCmd_ExpectedResponseStart)
+        finally:
+            self.serialLock.release()
+
+    def SendMeshBeacon(self, meshWide: bool = False) -> bool:
+        cmd = LoraRadioRAK3172.MeshBeaconMeshwideCmd if meshWide else LoraRadioRAK3172.MeshBeaconCmd
+        return self._SendMeshTriggerCommand(cmd)
+
+    def SendMeshClaim(self, meshWide: bool = False) -> bool:
+        cmd = LoraRadioRAK3172.MeshClaimMeshwideCmd if meshWide else LoraRadioRAK3172.MeshClaimCmd
+        return self._SendMeshTriggerCommand(cmd)
+
+    def SendMeshTopoSend(self, meshWide: bool = False) -> bool:
+        cmd = LoraRadioRAK3172.MeshTopoSendMeshwideCmd if meshWide else LoraRadioRAK3172.MeshTopoSendCmd
+        return self._SendMeshTriggerCommand(cmd)
 
     def GetIsEnabled(self) -> bool:
         return self.enabled

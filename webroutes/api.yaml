@@ -711,6 +711,90 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/MeshTopologyObj"
+  /lora/mesh/beacon/:
+    get:
+      tags:
+        - "Radio"
+      summary: "Trigger a mesh beacon"
+      description: "Queues ATC+MESHBEACON for the input process (which owns the serial port) to fire. Fire-and-forget: a 200 here only means the request was queued, not that the beacon was sent - the firmware's own AT_OK for this command means 'accepted and scheduled on the next housekeeping tick', not 'sent'. No-op if this node can't beacon right now (standby, or mesh not enabled/provisioned on a non-root node without a parent)."
+      operationId: "triggerMeshBeacon"
+      responses:
+        "200":
+          description: "successful operation"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PropertyObj"
+  /lora/mesh/beacon/meshwide/:
+    get:
+      tags:
+        - "Radio"
+      summary: "Trigger a mesh-wide beacon"
+      description: "Same as /lora/mesh/beacon/ but also floods the trigger to every other attached node (ATC+MESHBEACON=meshwide). Requires this node to be root or already have an address. The flood is a best-effort, unacknowledged relay - there is no signal for when or whether it finished propagating."
+      operationId: "triggerMeshBeaconMeshwide"
+      responses:
+        "200":
+          description: "successful operation"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PropertyObj"
+  /lora/mesh/claim/:
+    get:
+      tags:
+        - "Radio"
+      summary: "Trigger a mesh address claim"
+      description: "Queues ATC+MESHCLAIM for the input process to fire: re-sends ADDR_CLAIM if already addressed, or forces an immediate JOIN_REQ instead of waiting out backoff if still joining. Requires this node to be mesh-enabled/provisioned and not root/standby. Fire-and-forget, see /lora/mesh/beacon/ for what that means here."
+      operationId: "triggerMeshClaim"
+      responses:
+        "200":
+          description: "successful operation"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PropertyObj"
+  /lora/mesh/claim/meshwide/:
+    get:
+      tags:
+        - "Radio"
+      summary: "Trigger a mesh-wide address claim"
+      description: "Same as /lora/mesh/claim/ but also floods the trigger to every other attached node (ATC+MESHCLAIM=meshwide). Requires this node to be root or already have an address."
+      operationId: "triggerMeshClaimMeshwide"
+      responses:
+        "200":
+          description: "successful operation"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PropertyObj"
+  /lora/mesh/toposend/:
+    get:
+      tags:
+        - "Radio"
+      summary: "Trigger a mesh topology report"
+      description: "Queues ATC+MESHTOPOSEND for the input process to fire. Requires this node to be mesh-enabled/provisioned, not root/standby, and attached (has a parent). Fire-and-forget, see /lora/mesh/beacon/ for what that means here."
+      operationId: "triggerMeshTopoSend"
+      responses:
+        "200":
+          description: "successful operation"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PropertyObj"
+  /lora/mesh/toposend/meshwide/:
+    get:
+      tags:
+        - "Radio"
+      summary: "Trigger a mesh-wide topology report"
+      description: "Same as /lora/mesh/toposend/ but also floods the trigger to every other attached node (ATC+MESHTOPOSEND=meshwide), so e.g. root can make every other node report even though root itself produces no topology report. Requires this node to be root or already have an address."
+      operationId: "triggerMeshTopoSendMeshwide"
+      responses:
+        "200":
+          description: "successful operation"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PropertyObj"
   /srr/enabled/:
     get:
       tags:
