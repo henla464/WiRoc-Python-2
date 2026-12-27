@@ -429,8 +429,11 @@ class LoraRadioRAK3172:
     @staticmethod
     def ParseMeshStateResponse(respStr: str) -> dict | None:
         # Reply: ATC+MESHSTATE=<colon separated decimal fields>
-        # enabled:isroot:ownaddr:txq:state:alloc[:allocver]:parent:hops:cost:neighbours:epoch:overhead:ackms:standby
+        # enabled:isroot:ownaddr:txq:state:alloc[:allocver]:parent:hops:cost:demodfloor:parentsnr
+        # :neighbours:epoch:overhead:ackms:standby
         # :tx_ok:tx_busy:tx_assign:rx_any:rx_assign:adopt[:tx_host:rx_downlink]:last_type
+        # demodfloor/parentsnr are 0.1 dB units; demodfloor is always negative, parentsnr is 0
+        # when there is no parent.
         # Newer firmware inserts allocver after alloc, appends the node's own device id (12 hex chars)
         # and an unknown-devid diagnostic tail of 6 or 8 fields:
         #   <own devid>:unk_type[:unk_src:unk_plen]:unk_devid:unk_last_hop:unk_rssi:unk_snr:unk_age_ms
@@ -438,7 +441,7 @@ class LoraRadioRAK3172:
         if not respStr.startswith(prefix):
             return None
         fields = respStr[len(prefix):].strip().split(':')
-        if len(fields) < 14:
+        if len(fields) < 16:
             return None
 
         def is_devid(s: str) -> bool:
@@ -474,13 +477,13 @@ class LoraRadioRAK3172:
         except ValueError:
             return None
         base = ["enabled", "isroot", "ownaddr", "txq", "state", "alloc", "parent", "hops", "cost",
-                "neighbours", "epoch", "overhead", "ackms", "standby"]
+                "demodfloor", "parentsnr", "neighbours", "epoch", "overhead", "ackms", "standby"]
         counters7 = ["tx_ok", "tx_busy", "tx_assign", "rx_any", "rx_assign", "adopt", "last_type"]
         counters9 = ["tx_ok", "tx_busy", "tx_assign", "rx_any", "rx_assign", "adopt",
                      "tx_host", "rx_downlink", "last_type"]
         n = len(fields)
-        allocver = n in (15, 22, 24)
-        counterCount = n - 14 - (1 if allocver else 0)
+        allocver = n in (17, 24, 26)
+        counterCount = n - 16 - (1 if allocver else 0)
         names = list(base)
         if allocver:
             names.insert(6, "allocver")

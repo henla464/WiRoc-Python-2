@@ -1,5 +1,5 @@
 """Self-check for the ATC+MESHSTATE / ATC+MESHTOPO parsers across the old and new
-firmware wire formats (alloc ver / age ms inserted positionally).
+firmware wire formats (alloc ver / demodfloor+parentsnr / age ms inserted positionally).
 Run with the device venv: python3 test_mesh_at_parsers.py
 """
 import sys
@@ -26,7 +26,7 @@ from loraradio.LoraRadioRAK3172 import LoraRadioRAK3172
 STATE = "ATC+MESHSTATE="
 TOPO = "ATC+MESHTOPO="
 BASE_STATE = "1:0:3:0:2:4"              # enabled..alloc
-TAIL = ":1:9:1:2:1:2:2:1"               # parent,hops,cost,neighbours,epoch,overhead,ackms,standby
+TAIL = ":1:9:1:-100:35:2:1:2:2:1"       # parent,hops,cost,demodfloor,parentsnr,neighbours,epoch,overhead,ackms,standby
 COUNTERS = ":10:11:12:13:14:15:7"       # tx_ok..last_type
 
 
@@ -34,6 +34,7 @@ def main():
     # Old firmware: no allocver.
     value = LoraRadioRAK3172.ParseMeshStateResponse(STATE + BASE_STATE + TAIL)
     assert "allocver" not in value and value["parent"] == 1 and value["standby"] == 1, value
+    assert value["demodfloor"] == -100 and value["parentsnr"] == 35, value
 
     # New firmware: allocver between alloc and parent, with and without counters.
     value = LoraRadioRAK3172.ParseMeshStateResponse(STATE + BASE_STATE + ":7" + TAIL)
