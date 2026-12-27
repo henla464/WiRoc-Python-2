@@ -2796,6 +2796,7 @@ paths:
       tags:
         - "Status"
       summary: "Gets a semicolon separated list of settings"
+      description: "27 original fields (device name, sirap IP/port/enabled, ack requested, channel, battery, lora power/module/range, versions, serial one-way/baud-rate flags, HAM enabled) followed by 13 appended fields in this order: lora mesh supported, has SRR, has RFComm, has RTC, SRR has send mode, SRR has test mode, SRR test mode, SRR mode, wifi mesh enabled, RTC wake-up enabled, RTC wake-up time, lora listen only, ROC enabled. Field positions are stable - new fields are only ever appended, never inserted."
       operationId: "getAllMainSettings"
       responses:
         "200":

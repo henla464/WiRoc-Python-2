@@ -2758,12 +2758,57 @@ def getAllMainSettings():
     if sett is not None:
         hamEnabled = sett.Value
 
+    # Added to cut down on individual BLE/REST round trips for values used by the config app
+    # to gate tabs/sections or shown unconditionally on every load of a commonly-visited screen.
+    # Appended after the original fields so existing field positions/indices don't move.
+    # rtc/datetime is deliberately NOT included here: it shells out to hwclock, which would add
+    # that cost to every /api/all/ call for the sake of two screens that need it occasionally.
+    meshSupported = '1' if SettingsClass.IsLoraMeshSupported() else '0'
+    hasSRR = '1' if HardwareAbstraction.Instance.HasSRR() else '0'
+    hasRFComm = '1' if HardwareAbstraction.Instance.HasRFComm() else '0'
+    hasRTC = '1' if HardwareAbstraction.Instance.HasRTC() else '0'
+    srrHasSendMode = '1' if HardwareAbstraction.Instance.GetSRRHasSendMode() else '0'
+    srrHasTestMode = '1' if HardwareAbstraction.Instance.GetSRRHasTestMode() else '0'
+
+    sett = DatabaseHelper.get_setting_by_key('SRRTestMode')
+    srrTestMode = '1'
+    if sett is not None:
+        srrTestMode = sett.Value
+
+    sett = DatabaseHelper.get_setting_by_key('SRRMode')
+    srrMode = 'RECEIVE'
+    if sett is not None:
+        srrMode = sett.Value
+
+    sett = DatabaseHelper.get_setting_by_key('WifiMeshEnabled')
+    wifiMeshEnabled = '0'
+    if sett is not None:
+        wifiMeshEnabled = sett.Value
+
+    rtcWakeUpEnabled = '1' if HardwareAbstraction.Instance.GetWakeUpToBeEnabledAtShutdown() else '0'
+    rtcWakeUpTime = '00:00'
+    if HardwareAbstraction.Instance.HasRTC():
+        rtcWakeUpTime = HardwareAbstraction.Instance.GetRTCWakeUpTime()
+
+    sett = DatabaseHelper.get_setting_by_key('LoraListenOnly')
+    loraListenOnly = '0'
+    if sett is not None and sett.Value is not None:
+        loraListenOnly = sett.Value
+
+    sett = DatabaseHelper.get_setting_by_key('RocEnabled')
+    rocEnabled = '0'
+    if sett is not None:
+        rocEnabled = sett.Value
+
     allStr = ('1' if isCharging else '0') + '¤' + deviceName + '¤' + sirapPort + '¤' + sirapIP + '¤' + sirapEnabled + '¤' + \
         acksRequested + '¤' + str(dataRate) + '¤' + str(channel) + '¤' + batteryPercent + '¤' + \
         ipAddress + '¤' + str(loraPower) + '¤' + loraModule + '¤' + loraRange + '¤' + wiRocPythonVersion + '¤' + \
         wirocBLEVersion + '¤' + wirocHWVersion + '¤' + oneWayReceive + '¤' + force4800BaudRate + '¤' + loramode + '¤' + \
         rxGain + '¤' + codeRate + '¤' + rs232Mode + '¤' + RS232OneWayReceive + '¤' + forceRS2324800BaudRate + '¤' + \
-        BTSerialOneWayReceive + '¤' + forceBTSerial4800BaudRate + '¤' + hamEnabled
+        BTSerialOneWayReceive + '¤' + forceBTSerial4800BaudRate + '¤' + hamEnabled + '¤' + \
+        meshSupported + '¤' + hasSRR + '¤' + hasRFComm + '¤' + hasRTC + '¤' + srrHasSendMode + '¤' + \
+        srrHasTestMode + '¤' + srrTestMode + '¤' + srrMode + '¤' + wifiMeshEnabled + '¤' + \
+        rtcWakeUpEnabled + '¤' + rtcWakeUpTime + '¤' + loraListenOnly + '¤' + rocEnabled
 
     jsonpickle.set_preferred_backend('json')
     jsonpickle.set_encoder_options('json', ensure_ascii=False)
