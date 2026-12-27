@@ -153,7 +153,7 @@ class TestLoraRadioRAK3172(unittest.TestCase):
 
     def test_ParseMeshState(self):
         state = LoraRadioRAK3172.ParseMeshStateResponse(
-            "ATC+MESHSTATE=1:0:5:0:2:0:3:2:5:3:3:7:806:0")
+            "ATC+MESHSTATE=1:0:5:0:2:0:3:2:5:-100:35:3:3:7:806:0")
         self.assertIsNotNone(state)
         self.assertEqual(1, state["enabled"])
         self.assertEqual(0, state["isroot"])
@@ -162,13 +162,15 @@ class TestLoraRadioRAK3172(unittest.TestCase):
         self.assertEqual(3, state["parent"])
         self.assertEqual(2, state["hops"])
         self.assertEqual(5, state["cost"])
+        self.assertEqual(-100, state["demodfloor"])
+        self.assertEqual(35, state["parentsnr"])
         self.assertEqual(806, state["ackms"])
         self.assertIsNone(LoraRadioRAK3172.ParseMeshStateResponse("AT_PARAM_ERROR"))
         self.assertIsNone(LoraRadioRAK3172.ParseMeshStateResponse("ATC+MESHSTATE=1:0:5"))
-        self.assertIsNone(LoraRadioRAK3172.ParseMeshStateResponse("ATC+MESHSTATE=1:0:5:x:2:0:3:2:5:3:3:7:806:0"))
+        self.assertIsNone(LoraRadioRAK3172.ParseMeshStateResponse("ATC+MESHSTATE=1:0:5:x:2:0:3:2:5:-100:35:3:3:7:806:0"))
         # newer firmware appends the tx/rx counters
         state = LoraRadioRAK3172.ParseMeshStateResponse(
-            "ATC+MESHSTATE=1:0:5:0:2:0:3:2:5:3:3:7:806:0:41:2:3:57:9:1:17")
+            "ATC+MESHSTATE=1:0:5:0:2:0:3:2:5:-100:35:3:3:7:806:0:41:2:3:57:9:1:17")
         self.assertEqual(2, state["hops"])
         self.assertEqual(41, state["tx_ok"])
         self.assertEqual(2, state["tx_busy"])

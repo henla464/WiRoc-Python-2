@@ -331,7 +331,9 @@ class BackgroundTasks(object):
                          "unknownLastHop": meshState.get("unk_last_hop"),
                          "unknownRssi": meshState.get("unk_rssi"),
                          "unknownSnr": meshState.get("unk_snr"),
-                         "unknownAgeMs": meshState.get("unk_age_ms")}
+                         "unknownAgeMs": meshState.get("unk_age_ms"),
+                         "demodFloorX10": meshState.get("demodfloor"),
+                         "parentSnrX10": meshState.get("parentsnr")}
             if meshState != uploadState["meshState"] or time.monotonic() - uploadState["stateSent"] >= 300:
                 url = webServerUrl + "/api/v1/Devices/" + btAddress + "/MeshState"
                 if BackgroundTasks.PostMeshJson(url, stateBody, headers):

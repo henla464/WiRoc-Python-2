@@ -524,8 +524,14 @@ class LoraRadioRAK3172:
 
     @staticmethod
     def ParseMeshTopologyResponse(respStr: str) -> list[dict] | None:
-        # Reply: ATC+MESHTOPO=<addr>:<parent>:<deviceId>[:<neighbour>=<cost>,...]|...
-        # Newer firmware inserts <age ms> between the device id and the neighbour list.
+        # Reply: ATC+MESHTOPO=<addr>:<parent>:<deviceId>:<age ms>[:<neighbour>=<cost>,...]|...
+        # Each neighbour's cost is either a single old-firmware integer, or (WIROC_FW_VERSION 2+)
+        # "<effectivecost>/<rawcost>": effectivecost is what this node actually routes on (the
+        # worse of its own forward measurement and a reverse figure learned by overhearing that
+        # neighbour, catching asymmetric links); rawcost is this node's one-directional forward
+        # measurement alone, kept for diagnostics. "cost" below always holds effectivecost, for
+        # continuity with the old single-value field; rawCost is only present when the device
+        # actually reports it separately.
         prefix = LoraRadioRAK3172.ViewMeshTopologyCmd_ExpectedResponseStart
         if not respStr.startswith(prefix):
             return None
@@ -553,11 +559,18 @@ class LoraRadioRAK3172:
                         pair = neighbour.split('=')
                         if len(pair) != 2:
                             return None
-                        cost = int(pair[1])
-                        if not (1 <= cost <= 9):
-                            LoraRadioRAK3172.WiRocLogger.warning(
-                                "LoraRadioRAK3172::ParseMeshTopologyResponse() link cost %d out of range (1-9) in row: %s" % (cost, row))
-                        neighbours.append({"addr": int(pair[0]), "cost": cost})
+                        costParts = pair[1].split('/')
+                        if len(costParts) not in (1, 2):
+                            return None
+                        costs = [int(c) for c in costParts]
+                        for c in costs:
+                            if not (0 <= c <= 6 or c == 9):
+                                LoraRadioRAK3172.WiRocLogger.warning(
+                                    "LoraRadioRAK3172::ParseMeshTopologyResponse() link cost %d out of range (0-6 or 9) in row: %s" % (c, row))
+                        entry = {"addr": int(pair[0]), "cost": costs[0]}
+                        if len(costs) == 2:
+                            entry["rawCost"] = costs[1]
+                        neighbours.append(entry)
                 rows.append(rowDict)
             except ValueError:
                 return None

@@ -99,6 +99,17 @@ def main():
     rows = LoraRadioRAK3172.ParseMeshTopologyResponse(TOPO + "3:1:001122334455:1=163")
     assert rows[0]["neighbours"] == [{"addr": 1, "cost": 163}], rows[0]
 
+    # WIROC_FW_VERSION 2+: neighbour cost is "<effectivecost>/<rawcost>". "cost" holds
+    # effectivecost (what's actually used for routing); rawCost is the extra diagnostic field.
+    rows = LoraRadioRAK3172.ParseMeshTopologyResponse(
+        TOPO + "3:1:001122334455:1200:5=3/2,6=0/0")
+    assert rows[0]["neighbours"] == [{"addr": 5, "cost": 3, "rawCost": 2},
+                                      {"addr": 6, "cost": 0, "rawCost": 0}], rows[0]
+
+    # "avoid" sentinel (9) on both sides of the slash.
+    rows = LoraRadioRAK3172.ParseMeshTopologyResponse(TOPO + "3:1:001122334455:0:7=9/9")
+    assert rows[0]["neighbours"] == [{"addr": 7, "cost": 9, "rawCost": 9}], rows[0]
+
     print("all mesh AT parser checks passed")
 
 
